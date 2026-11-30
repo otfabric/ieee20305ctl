@@ -4,6 +4,27 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.8.1
+
+**Date:** 2026-11-30
+**Previous release:** v0.8.0
+
+Built on go-ieee20305 v0.9.1 (was v0.8.0); go-ieee20305/tlsccm stays at v0.4.0. No command, flag, exit code or JSON field changes.
+
+### Changed
+
+- Built on go-ieee20305 v0.9.1 (was v0.8.0) (go-ieee20305 RELEASE.md, v0.9.0 and v0.9.1), the library's release for otfabric/engineering policy 1.7; v0.9.1 adds tests only. What reaches the tool:
+  - `server start --log-requests`: a request whose handling panicked or ended its goroutine before anything was written is recorded with `code` 0, not 200 (net/http closes that connection). Without `--log-requests` such a request was not recorded before and is not now (only codes of 500 and above are).
+  - `server start`: a callback the server is given (the request hooks, the notification URI check, the event metrics) that panics or ends its goroutine is logged and the server goes on; before, such a panic on the notifier's goroutine ended the process, and a `runtime.Goexit` in the event metrics stopped the writing of event states.
+  - `client run`: the agent posts no Started or Completed Response after an event handler that failed. ieee20305ctl's handlers write the transition's record and return nil, so the Responses it posts are unchanged.
+- The library's new server `Authorizer`, its decision and request reports and the client's notification report are not used by the tool.
+
+### Build
+
+- The release workflow uses `otfabric/.github` go-binary-release.yml v3.9.0 (was v3.8.0), which refuses draft release notes.
+
+---
+
 ## v0.8.0
 
 **Date:** 2026-11-15

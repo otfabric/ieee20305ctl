@@ -194,7 +194,7 @@ func (c *startConfig) run(ctx context.Context, out *format.StreamWriter) (int, e
 		emit(&types.Event{Time: time.Now().UTC(), Kind: "control_socket", Address: c.ControlSocket})
 	}
 	hs := newHTTPServer(s.Server)
-	l, err := serverListener(inner, c.MaxConns, c.CCM8, cert, roots, hs)
+	l, err := newServerListener(inner, c.MaxConns, c.CCM8, cert, roots, hs)
 	if err != nil {
 		_ = inner.Close()
 		return 0, errs.InvalidInput(errs.CodeInvalidCertificate, err.Error(), err)
@@ -235,6 +235,9 @@ func (c *startConfig) run(ctx context.Context, out *format.StreamWriter) (int, e
 // accepted, where without ccm8 it would wait for a slot like any other.
 // Close of the listener closes inner, which ends an Accept that waits for
 // a slot, so that tlsccm's Close does not wait for it.
+// newServerListener is serverListener; a test replaces it to fail.
+var newServerListener = serverListener
+
 func serverListener(inner net.Listener, maxConns int, ccm8 bool, cert tls.Certificate, roots *x509.CertPool, hs *http.Server) (net.Listener, error) {
 	limited := conn.LimitListener(inner, maxConns)
 	if !ccm8 {

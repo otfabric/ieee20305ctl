@@ -3,20 +3,30 @@
 package server
 
 import (
+	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/pem"
 	"errors"
 	"math/big"
 	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/otfabric/go-ieee20305/tlsccm"
+
+	"github.com/otfabric/ieee20305ctl/internal/errs"
+	"github.com/otfabric/ieee20305ctl/internal/format"
 )
 
 // serverPKI is a self-signed ECDSA P-256 certificate, the server's, whose
@@ -214,5 +224,55 @@ func TestCCM8ListenerConfiguration(t *testing.T) {
 	defer func() { _ = l.Close() }()
 	if hs.ConnContext == nil {
 		t.Error("the HTTP server was not configured for tlsccm")
+	}
+}
+
+// writePKI writes the certificate and key of serverPKI, the certificate
+// also as the devices' CAs, and returns their paths.
+func writePKI(t *testing.T) (certFile, keyFile string) {
+	t.Helper()
+	cert, _ := serverPKI(t)
+	der, err := x509.MarshalECPrivateKey(cert.PrivateKey.(*ecdsa.PrivateKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	certFile, keyFile = filepath.Join(dir, "server.pem"), filepath.Join(dir, "server.key")
+	if err := os.WriteFile(certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Certificate[0]}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return certFile, keyFile
+}
+
+// When the listener cannot be made, server start fails with
+// invalid_certificate (exit 3) and closes the address it listened on.
+func TestStartListenerFails(t *testing.T) {
+	certFile, keyFile := writePKI(t)
+	refused := errors.New("refused by the test")
+	var inner net.Listener
+	orig := newServerListener
+	newServerListener = func(l net.Listener, _ int, _ bool, _ tls.Certificate, _ *x509.CertPool, _ *http.Server) (net.Listener, error) {
+		inner = l
+		return nil, refused
+	}
+	t.Cleanup(func() { newServerListener = orig })
+	c := startConfig{Listen: "127.0.0.1:0", Cert: certFile, Key: keyFile, CA: certFile, Profile: "ieee20305", Edition: "2023", CCM8: true}
+	var out bytes.Buffer
+	_, err := c.run(context.Background(), format.NewStreamWriter(&out, format.FormatJSON))
+	e, ok := errs.As(err)
+	if !ok || e.Kind != errs.KindInvalidInput || e.Code != errs.CodeInvalidCertificate || !errors.Is(err, refused) {
+		t.Fatalf("run: %v, want invalid_certificate", err)
+	}
+	if inner == nil {
+		t.Fatal("the listener was not asked for")
+	}
+	if _, err := inner.Accept(); !errors.Is(err, net.ErrClosed) {
+		t.Errorf("the address is still open: Accept = %v", err)
+	}
+	if !strings.Contains(out.String(), `"listening"`) {
+		t.Errorf("no listening record: %s", out.String())
 	}
 }

@@ -35,7 +35,7 @@ Built on go-ieee20305 v0.14.0 (was v0.9.1) and go-ieee20305/tlsccm v0.6.0 (was v
 
 ### Tests
 
-- `cmd/server/listener_test.go`: `TestCCM8ListenerCloseWithEverySlotHeld` (the listener of `server start --ccm8`, with `--max-connections 1` held by a served connection and a peer waiting for it: `Close` returns at once, `tlsccm.AbandonedCallbacks` is 0, `Accept` and a second `Close` return `net.ErrClosed`; with a connection limit whose `Close` does not end the wait for a slot, `Close` fails with `ErrTimeout` after a second), `TestCCM8ListenerShareOfASource` (70 peers of one address that send nothing: 64 are held, 6 closed at once), `TestListenerWithoutCCM8`, `TestCCM8ListenerConfiguration`.
+- `cmd/server/listener_test.go`: `TestCCM8ListenerCloseWithEverySlotHeld` (the listener of `server start --ccm8`, with `--max-connections 1` held by a served connection and a peer waiting for it: `Close` returns at once, `tlsccm.AbandonedCallbacks` is 0, `Accept` and a second `Close` return `net.ErrClosed`; with a connection limit whose `Close` does not end the wait for a slot, `Close` fails with `ErrTimeout` after a second), `TestCCM8ListenerShareOfASource` (70 peers of one address that send nothing: 64 are held, 6 closed at once), `TestListenerWithoutCCM8`, `TestCCM8ListenerConfiguration`, `TestStartListenerFails` (`server start` fails with `invalid_certificate` and closes its address when the listener cannot be made).
 - `internal/site/events_test.go`: `TestEventStatusRecordAfterTheWrite` (a read of the control from its `event_status` record finds the new status; on go-ieee20305 v0.11.0 it finds the old one).
 - `internal/site/control_socket_test.go`: `TestReplyError` (the kinds, codes and exit codes of the library's errors on the control socket).
 

@@ -4,6 +4,43 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.9.0
+
+**Date:** 2026-12-04
+**Previous release:** v0.8.1
+
+Built on go-ieee20305 v0.14.0 (was v0.9.1) and go-ieee20305/tlsccm v0.6.0 (was v0.4.0), which close four published security advisories of `server start`. The operator commands exit 6, not 10, when the running server refuses a change it could not make in time. No command, flag or JSON field changes.
+
+### Security
+
+- [GHSA-g6fm-628r-pv6c](https://github.com/otfabric/go-ieee20305/security/advisories/GHSA-g6fm-628r-pv6c) (go-ieee20305 v0.4.0 to v0.9.1, fixed in v0.10.0): a panic on the notification path ended the `server start` process. It now ends that delivery only; it is logged and recorded as `notification_failed`, and the subscription stays.
+- [GHSA-p9g8-9pp2-pg83](https://github.com/otfabric/go-ieee20305/security/advisories/GHSA-p9g8-9pp2-pg83) (go-ieee20305 v0.4.0 to v0.10.0, fixed in v0.11.0): a device could point its subscriptions at a listener that stalls and hold every notification worker of `server start`, so that no other device was notified. A device, or an aggregator together with every device it manages, now has 2 of the 16 workers, and waits for one 30 s at most.
+- [GHSA-r74g-66rp-333v](https://github.com/otfabric/go-ieee20305/security/advisories/GHSA-r74g-66rp-333v) (go-ieee20305 v0.4.0 to v0.10.0, fixed in v0.11.0): through an aggregator, one device could make `server start` hold resources without bound, since every device the aggregator managed had a budget of its own and the number of devices it registered had no bound. The advisory's other two items were fixed in go-ieee20305 v0.7.0, before ieee20305ctl v0.8.0.
+- [GHSA-f5jv-2ghv-r823](https://github.com/otfabric/go-ieee20305/security/advisories/GHSA-f5jv-2ghv-r823) (go-ieee20305/tlsccm v0.3.0 to v0.4.1, fixed in v0.5.0): unauthenticated peers could exhaust the listener of `server start --ccm8` through failing or pending TLS handshakes, so that devices were closed at once.
+
+### Breaking
+
+- **The operator commands exit 6 when the running server refuses a change** (`server issue-control`, `cancel`, `set-default`, `provision`, `register`, and the control socket). From go-ieee20305 v0.14.0 a change waits for the other changes of the same device, list or resource only within its 30 s on the server, and then fails without having changed anything; it is `refused` with `unavailable`, and may be sent again. A change the server refuses as conflicting with one in progress is `refused` with `conflict`. Both were exit 10 (`internal`, `internal_unexpected`). docs/exitcodes.md and docs/server-config.md say so.
+- **`server start --ccm8`: at most 64 connections of one source are in their TLS handshake at once** (an IPv4 address, or the /64 of an IPv6 address; tlsccm v0.5.0). One more is closed at once, where it waited for a place under `--max-connections` before. Clients behind one address (a NAT, a load generator) that open more than 64 connections within a handshake's time see some closed. Without `--ccm8` nothing changes.
+- **`server start`: an aggregator registers at most 1000 devices the seed does not name** (403 beyond), and it and every device it manages share one resource budget (100000 resources) and one share of the notification workers (go-ieee20305 v0.11.0). Before, each device had a budget and a share of its own, and their number had no bound. The devices the seed assigns an aggregator (`managed_by`) do not count against the 1000.
+- **`server start`: an `event_status` record is written after the server has stored the status**, on a goroutine of the library's own (go-ieee20305 v0.12.0). Before, it was written first, and the server waited for it before storing the status. When the server's writer of statuses falls behind, an event's statuses not yet written may be replaced by its latest, and only that one is recorded; beyond 256 records waiting, more are not recorded. The statuses are stored all the same (docs/json-output.md).
+
+### Changed
+
+- `server start`: a notification that finds no free notification worker within 30 s fails, is recorded as `notification_failed` with a message that says so, and is sent again later with the resource as it is then (go-ieee20305 v0.10.0). Before, it waited for a worker without a bound.
+- `server start`: changes of different devices no longer wait for each other's registration (go-ieee20305 v0.14.0).
+- `server start --advertise`: stopping waits for the DNS-SD transport one second at most; `client discover` ends at `--wait` without waiting for it (go-ieee20305 v0.13.0 and v0.14.0).
+- `client run`: when it ends, the agent no longer waits for an event handler or a metering post in progress (go-ieee20305 v0.12.0).
+- SECURITY.md names go-ieee20305 v0.14.0 and tlsccm v0.6.0, and lists the handshake bound of `--ccm8` and the bounds of an aggregator.
+
+### Tests
+
+- `cmd/server/listener_test.go`: `TestCCM8ListenerCloseWithEverySlotHeld` (the listener of `server start --ccm8`, with `--max-connections 1` held by a served connection and a peer waiting for it: `Close` returns at once, `tlsccm.AbandonedCallbacks` is 0, `Accept` and a second `Close` return `net.ErrClosed`; with a connection limit whose `Close` does not end the wait for a slot, `Close` fails with `ErrTimeout` after a second), `TestCCM8ListenerShareOfASource` (70 peers of one address that send nothing: 64 are held, 6 closed at once), `TestListenerWithoutCCM8`, `TestCCM8ListenerConfiguration`, `TestStartListenerFails` (`server start` fails with `invalid_certificate` and closes its address when the listener cannot be made).
+- `internal/site/events_test.go`: `TestEventStatusRecordAfterTheWrite` (a read of the control from its `event_status` record finds the new status; on go-ieee20305 v0.11.0 it finds the old one).
+- `internal/site/control_socket_test.go`: `TestReplyError` (the kinds, codes and exit codes of the library's errors on the control socket).
+
+---
+
 ## v0.8.1
 
 **Date:** 2026-11-30

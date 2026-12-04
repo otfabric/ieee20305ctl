@@ -29,8 +29,8 @@ generation and storage. Metering data and DER status show how a site uses
 energy.
 
 The protocol work is done by
-[go-ieee20305](https://github.com/otfabric/go-ieee20305) (v0.8.0, with
-tlsccm v0.4.0 for `--ccm8`); its
+[go-ieee20305](https://github.com/otfabric/go-ieee20305) (v0.14.0, with
+tlsccm v0.6.0 for `--ccm8`); its
 [SECURITY.md](https://github.com/otfabric/go-ieee20305/blob/main/SECURITY.md)
 covers the TLS verification, device identity, authorization by LFDI and the
 library's own limits. This file covers what the tool adds and which of its
@@ -93,10 +93,12 @@ Defaults that are open, and how to narrow them:
 | Notification listener connections | Headers within 10 s, the whole request within 10 s, the answer within 30 s, idle 1 minute, headers of 16 KiB at most | `client run --notify-listen`, `client subscribe` |
 | `server start` connections | Headers within 10 s, the whole request within 30 s, the answer within 30 s, idle 2 minutes, headers of 64 KiB at most | |
 | Open connections, TLS handshakes included | 256 (`server start --max-connections`), 64 (`client subscribe --listen-max-connections`, `client run --notify-max-connections`); more connections wait until one closes; 0: no limit | |
+| `server start --ccm8` connections in their handshake or waiting to be served | 1024, at most 64 of them from one source (an IPv4 address or an IPv6 /64); a connection beyond either is closed at once; a handshake has 10 s (go-ieee20305/tlsccm) | |
 | A control socket request | One line of 1 MiB; 30 s of work on the server; `--timeout` (30 s) in the operator command | |
 | DER control settings (`--set`, the seed) | Percentages 0–100 % (signed ones −100 % to 100 %), in hundredths at most; a power-of-ten multiplier of −9 to 9, so a power of at most 32,767 × 10^9 W; values outside are invalid input, exit 3 | `server issue-control`, `server set-default`, the seed |
 | `client flow-reservation --power` | A value that fits a power-of-ten multiplier of −9 to 9 | |
-| `server start` request bodies, lists, resources per device, notification attempts | The defaults of go-ieee20305 (its SECURITY.md and RELEASE.md, v0.6.0–v0.8.0) | |
+| `server start` request bodies, lists, resources per device, notification attempts | The defaults of go-ieee20305 (its SECURITY.md and RELEASE.md, v0.6.0–v0.14.0) | |
+| `server start` aggregators | An aggregator registers at most 1000 devices the seed does not name, and it and the devices it manages share one resource budget and one share (2 of 16) of the notification workers (go-ieee20305 v0.11.0) | `--in-band` |
 
 Text and table output show strings that come from peers or files (hrefs,
 descriptions, certificate names, DNS-SD names, event fields) as they are

@@ -19,9 +19,9 @@ ieee20305ctl server start --cert server.pem --key server.key --ca ca.pem \
 | `--config` | | The seed file; without it the server knows no device |
 | `--profile` | `ieee20305` | `csipaus`: CSIP-AUS documents and connection points, IEEE 2030.5-2018 |
 | `--edition` | `2023` | The edition of devices the seed does not give one |
-| `--ccm8` | off | Serve TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8 first, then AES-128-GCM: what GridAPPS-D and EPRI clients need |
+| `--ccm8` | off | Serve TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8 first, then AES-128-GCM: what GridAPPS-D and EPRI clients need. At most 64 connections of one source (an IPv4 address or an IPv6 /64) are in their handshake at once; one more is closed at once, where without `--ccm8` it waits under `--max-connections` |
 | `--in-band` | off | Let unknown devices post their EndDevice; they are registered with `server register` |
-| `--assigned-devices-only` | off | An aggregator registers only the devices of the seed whose `managed_by` is its LFDI; without it, it may also register devices the seed does not name, which it then manages |
+| `--assigned-devices-only` | off | An aggregator registers only the devices of the seed whose `managed_by` is its LFDI; without it, it may also register devices the seed does not name, which it then manages: at most 1000 (403 beyond). An aggregator and the devices it manages share one resource budget and one share of the notification workers |
 | `--control-socket` | | The Unix socket of the operator commands |
 | `--notify-loopback` | off | Deliver notifications to loopback and link-local URIs, which the server refuses by default |
 | `--advertise` | off | Advertise the server with DNS-SD (`_smartenergy._tcp`) |
@@ -173,7 +173,11 @@ did not answer within `--timeout` is exit 5: `outcome_unknown` for
 `issue-control`, `cancel`, `set-default`, `provision` and `register` (the
 server may have acted: read its state before you repeat the command),
 `request_timeout` for `devices` and `get`. Ctrl-C while the command waits
-is exit 130.
+is exit 130. A change that waited 30 s on the server for another change of
+the same device, list or resource, or for the server to read the device
+back from its store, fails without having changed anything: exit 6,
+`refused` with `unavailable`; send it again. A change the server refuses as conflicting with one in
+progress is exit 6 with `conflict`.
 
 A Unix socket path is limited to about 100 bytes (104 on macOS, 108 on
 Linux): use a short path such as `/tmp/ieee20305.sock`.

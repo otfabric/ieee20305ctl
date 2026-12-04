@@ -166,11 +166,11 @@ has them: `href`, `resource`, `status`, `mrid`, `settings`, `start`, `end`,
 | `notification` | subscribe | `resource` (subscribed), `code` and `status` (0 `changed`, or why the server cancelled), `href` and `message` (the document carried) |
 | `notifications_dropped` | subscribe | `href` (the Subscription), `dropped`: how many notifications were not written since the last such record, because the queue of 16 that holds them while earlier records are written was full; `message`. Notifications of other subscriptions take no place in the queue. The listener answered the dropped ones as taken, so the server does not send them again. Written after the next `notification` record, or when the command ends |
 | `notification` | server | `resource` (WADL), `message`: the delivery's duration |
-| `notification_failed`, `subscription_cancelled` | server | `resource`, `message` or `code` |
+| `notification_failed`, `subscription_cancelled` | server | `resource`, `message` or `code`. A notification that found no free notification worker within 30 s fails with a `message` that says so, and is sent again later (go-ieee20305 v0.10.0) |
 | `device_provisioned` | server | `href`, `lfdi`, `message` (SFDI, role, edition) |
 | `control_issued`, `control_cancelled`, `default_set` | server | `href`, `mrid`, `resource`, `settings`, `start`, `end` |
 | `response` | server | `href` (where stored), `mrid` (the event answered), `lfdi`, `code` |
-| `event_status` | server | `resource` (the element), `status` (its new EventStatus) |
+| `event_status` | server | `resource` (the element), `status` (its new EventStatus). Written once the server has stored that status. When the server's writer of statuses falls behind, an event's statuses not yet written may be replaced by its latest, and only that one is recorded; when 256 records wait to be written, more are not recorded (go-ieee20305 v0.12.0) |
 | `request` | server | `status` (the method), `resource`, `code` (the HTTP status), `message` (the duration): every request with `--log-requests`, and 5xx answers always |
 | `log`, `warning`, `error` | server | `message`: what the server logs (registrations, subscriptions, failed notifications) |
 | `control_socket`, `advertised` | server | `address` or `message` |

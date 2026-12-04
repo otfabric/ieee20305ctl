@@ -10,7 +10,7 @@ Every command of ieee20305ctl exits with one of these codes. They are a
 | 3 | `invalid_input` | Nothing was sent: a flag, file, certificate, seed or document is invalid; `validate` found an invalid document; an operator command named a program or resource the server does not have |
 | 4 | `transport` | No conversation with the peer: the connection was refused, the TLS handshake failed (a certificate refused by either end, or no common cipher suite), the listener or the control socket could not be opened |
 | 5 | `timeout` | No answer in `--timeout`, from the server or from the control socket |
-| 6 | `refused` | The server answered with an HTTP error (4xx or 5xx); the `ieee20305` object has the status |
+| 6 | `refused` | The server answered with an HTTP error (4xx or 5xx); the `ieee20305` object has the status. For the operator commands: the running server refused the change, unchanged (`unavailable`, `conflict`) |
 | 6 | `protocol` | The server broke the protocol, or its answer cannot be trusted: a document that does not decode, a Registration whose PIN is not the device's, a device the server has not registered |
 | 7 | | Partial success. Reserved with its organisation meaning (`ExitPartial`): no command of ieee20305ctl exits 7 today |
 | 10 | `output`, `internal` | The result could not be written, or ieee20305ctl failed |
@@ -57,7 +57,7 @@ With `--format text` or `table` it is one line on stderr: `error: <message>`.
 | `invalid_input` | `invalid_input`, `invalid_format` (`--format`), `invalid_url` (`--url` not `https://` or `host[:port]`), `invalid_flag_combination` (`client report` with both or neither of `--file` and `--power`, `--listen-cert` without `--listen-key`, …), `invalid_config` (a seed that does not load or validate), `invalid_document` (an XML file that does not decode or validate), `invalid_certificate` (a certificate or key that does not load, `cert verify` of a chain that does not verify), `unknown_resource` (an operator command naming a program or href the server does not have, `client respond` to something that is not a DERControl), `input_file_open_failed`, `output_file_create_failed` |
 | `transport` | `transport_connect_failed`, `transport_tls_failed`, `listen_failed`, `control_socket_failed` |
 | `timeout` | `request_timeout` (no answer to a request that changes nothing), `outcome_unknown` (no answer to a request that may have changed the server: it was **not** sent again; check before you resend) |
-| `refused` | `not_found` (404), `forbidden` (403), `bad_request` (400), `conflict` (409), `server_error` (5xx), `unavailable` (503, 429), `http_error` (any other status) |
+| `refused` | `not_found` (404), `forbidden` (403), `bad_request` (400), `conflict` (409), `server_error` (5xx), `unavailable` (503, 429), `http_error` (any other status). From the control socket: `unavailable` (the change waited 30 s for another change of the same device, list or resource, or for the server to read the device back, and changed nothing; send it again), `conflict` (the server refused it as conflicting with a change in progress) |
 | `protocol` | `invalid_response` (a body that does not decode, is too large, or breaks the schema: a document of the server that fails validation is refused, not shown), `pin_mismatch`, `not_registered` |
 | `output` | `json_encode_failed`, `table_render_failed`, `output_write_failed`, `output_file_write_failed` |
 | `internal` | `internal_unexpected` |

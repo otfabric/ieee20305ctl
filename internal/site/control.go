@@ -109,6 +109,12 @@ func (s *Site) serveConn(ctx context.Context, c net.Conn) {
 	}
 }
 
+// replyError is the error of an operation. From go-ieee20305 v0.14.0 a
+// change of the server waits for the changes of the same device, list or
+// resource only within its context (30 s here), and then fails with
+// ErrUnavailable without having changed anything; one that conflicts with
+// a change in progress fails with ErrConflict. Both are refusals of the
+// running server: exit 6, not an internal failure.
 func replyError(err error) *ReplyError {
 	kind, code := errs.KindInternal, errs.CodeInternalUnexpected
 	switch {
@@ -116,6 +122,10 @@ func replyError(err error) *ReplyError {
 		kind, code = errs.KindInvalidInput, errs.CodeUnknownResource
 	case errors.Is(err, ieee20305.ErrInvalid), errors.Is(err, ieee20305.ErrConfiguration):
 		kind, code = errs.KindInvalidInput, errs.CodeInvalidInput
+	case errors.Is(err, ieee20305.ErrUnavailable):
+		kind, code = errs.KindNegative, errs.CodeUnavailable
+	case errors.Is(err, ieee20305.ErrConflict):
+		kind, code = errs.KindNegative, errs.CodeConflict
 	}
 	return &ReplyError{Kind: string(kind), Code: code, Message: err.Error()}
 }

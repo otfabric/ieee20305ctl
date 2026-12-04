@@ -8,6 +8,7 @@ package server
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"io"
 	"log"
@@ -192,19 +193,11 @@ func (c *startConfig) run(ctx context.Context, out *format.StreamWriter) (int, e
 		}
 		emit(&types.Event{Time: time.Now().UTC(), Kind: "control_socket", Address: c.ControlSocket})
 	}
-	// The limit is on the TCP connections, before TLS: a connection that
-	// waits for a slot has not started its handshake.
-	limited := conn.LimitListener(inner, c.MaxConns)
-	l := limited
 	hs := newHTTPServer(s.Server)
-	if c.CCM8 {
-		if l, err = tlsccm.NewListener(limited, cert, roots, tlsccm.Options{AllowGCM: true}); err != nil {
-			_ = inner.Close()
-			return 0, errs.InvalidInput(errs.CodeInvalidCertificate, err.Error(), err)
-		}
-		tlsccm.ConfigureServer(hs)
-	} else {
-		l = tls.NewListener(limited, security.ServerTLSConfig(cert, roots))
+	l, err := serverListener(inner, c.MaxConns, c.CCM8, cert, roots, hs)
+	if err != nil {
+		_ = inner.Close()
+		return 0, errs.InvalidInput(errs.CodeInvalidCertificate, err.Error(), err)
 	}
 	go func() { _ = hs.Serve(l) }()
 	defer func() { _ = hs.Close() }()
@@ -228,6 +221,31 @@ func (c *startConfig) run(ctx context.Context, out *format.StreamWriter) (int, e
 		return 0, errs.Output(errs.CodeOutputWriteFailed, werr)
 	}
 	return errs.ExitOK, nil
+}
+
+// serverListener is the TLS listener of server start on inner, at most
+// maxConns connections of which are open at once (0: no limit). The limit
+// is on the TCP connections, before TLS: a connection that waits for a
+// slot has not started its handshake.
+//
+// With ccm8 the handshakes are those of tlsccm, which hs is configured
+// for. tlsccm holds at most 1024 connections in their handshake or waiting
+// for Accept, at most 64 of them from one source (an IPv4 address or an
+// IPv6 /64): a connection beyond that share is closed as soon as it is
+// accepted, where without ccm8 it would wait for a slot like any other.
+// Close of the listener closes inner, which ends an Accept that waits for
+// a slot, so that tlsccm's Close does not wait for it.
+func serverListener(inner net.Listener, maxConns int, ccm8 bool, cert tls.Certificate, roots *x509.CertPool, hs *http.Server) (net.Listener, error) {
+	limited := conn.LimitListener(inner, maxConns)
+	if !ccm8 {
+		return tls.NewListener(limited, security.ServerTLSConfig(cert, roots)), nil
+	}
+	l, err := tlsccm.NewListener(limited, cert, roots, tlsccm.Options{AllowGCM: true})
+	if err != nil {
+		return nil, err
+	}
+	tlsccm.ConfigureServer(hs)
+	return l, nil
 }
 
 type generateConfig struct {

@@ -524,9 +524,11 @@ func TestRequestedFormatStopsAtDashDash(t *testing.T) {
 	}
 }
 
-// An aggregator registers a device the server was not given, unless the
-// server runs with --assigned-devices-only.
-func TestAssignedDevicesOnly(t *testing.T) {
+// An aggregator registers a device the server was not given only when the
+// server runs with --aggregator-first-claim, and not with
+// --assigned-devices-only too. Before go-ieee20305 v0.17.0 it did by
+// default.
+func TestAggregatorFirstClaim(t *testing.T) {
 	const lfdi = "0000000000000000000000000000000000000B01"
 	l, err := security.ParseLFDI(lfdi)
 	if err != nil {
@@ -535,7 +537,8 @@ func TestAssignedDevicesOnly(t *testing.T) {
 	for _, c := range []struct {
 		flags []string
 		code  int
-	}{{nil, 0}, {[]string{"--assigned-devices-only"}, 6}} {
+	}{{nil, 6}, {[]string{"--assigned-devices-only"}, 6}, {[]string{"--aggregator-first-claim"}, 0},
+		{[]string{"--aggregator-first-claim", "--assigned-devices-only"}, 6}} {
 		s := startSite(t, `devices:
   - cert: %PKI%/device-1.pem
     role: aggregator

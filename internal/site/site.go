@@ -34,9 +34,11 @@ type Options struct {
 	Edition ieee20305.Edition
 	// InBand lets unknown devices post their EndDevice.
 	InBand bool
-	// AssignedDevicesOnly lets an aggregator register only the devices
-	// the seed assigns it (managed_by).
-	AssignedDevicesOnly bool
+	// AggregatorFirstClaim lets an aggregator register a device the seed
+	// does not name, the first to post its LFDI taking it (CSIP-AUS open
+	// enrolment). Off, an aggregator registers only the devices the seed
+	// assigns it (managed_by).
+	AggregatorFirstClaim bool
 	// ServerCert and DeviceCAs are the server's certificate, which its
 	// notifier presents too, and the CAs of its devices.
 	ServerCert tls.Certificate
@@ -78,14 +80,14 @@ func New(ctx context.Context, opts Options, seed *Seed) (*Site, error) {
 	}
 	s := &Site{opts: opts, codec: opts.Edition.Codec(), seedPoll: seed.PollRate}
 	cfg := server.Config{
-		DefaultEdition:      opts.Edition,
-		InBandRegistration:  opts.InBand,
-		AssignedDevicesOnly: opts.AssignedDevicesOnly,
-		PollRate:            seed.PollRate,
-		OnResponse:          s.onResponse,
-		Metrics:             metrics{s},
-		Logger:              logger{s},
-		NotificationClient:  server.NewNotificationClient(opts.ServerCert, opts.DeviceCAs),
+		DefaultEdition:       opts.Edition,
+		InBandRegistration:   opts.InBand,
+		AggregatorFirstClaim: opts.AggregatorFirstClaim,
+		PollRate:             seed.PollRate,
+		OnResponse:           s.onResponse,
+		Metrics:              metrics{s},
+		Logger:               logger{s},
+		NotificationClient:   server.NewNotificationClient(opts.ServerCert, opts.DeviceCAs),
 	}
 	if opts.NotifyLoopback {
 		cfg.NotificationURIAllowed = func(*url.URL) bool { return true }

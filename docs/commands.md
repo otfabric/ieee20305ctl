@@ -608,7 +608,8 @@ ieee20305ctl server start [flags]
 |------|------|---------|
 | `--advertise` | bool | Advertise the server with DNS-SD (_smartenergy._tcp) on the local network |
 | `--ca` | string | CA certificates of the devices (PEM) [env: IEEE20305CTL_CA] |
-| `--assigned-devices-only` | bool | Let aggregators register only the devices the seed assigns them (managed_by) |
+| `--aggregator-first-claim` | bool | WARNING: lets any aggregator register, and from then on act for, any device the seed does not name, the first to post its LFDI taking it (CSIP-AUS open enrolment); neither the device nor another aggregator can take it back. Only for aggregators every party trusts |
+| `--assigned-devices-only` | bool | Deprecated: aggregators register only the devices the seed assigns them (managed_by) by default; overrides --aggregator-first-claim |
 | `--ccm8` | bool | Serve TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8 first, then AES-128-GCM (for GridAPPS-D and EPRI clients) |
 | `--cert` | string | Server certificate (PEM) [env: IEEE20305CTL_SERVER_CERT] |
 | `--config` | string | Seed file (YAML or JSON): devices, programs, tariffs; see server generate-config [env: IEEE20305CTL_SERVER_CONFIG] |

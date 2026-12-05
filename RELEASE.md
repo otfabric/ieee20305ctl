@@ -4,6 +4,33 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.12.0
+
+**Date:** 2026-12-05
+**Previous release:** v0.11.0
+
+Built on go-ieee20305 v0.17.0 (was v0.16.0), which fixes GHSA-wrc5-8497-9hj3; go-ieee20305/tlsccm stays at v0.6.0. One flag is added and one deprecated; no exit code changes. The behaviours below change with the library (go-ieee20305 RELEASE.md, v0.17.0).
+
+### Breaking
+
+- **`server start`: secure default: an aggregator registers only the devices the seed assigns it (`managed_by`).** Its post of the EndDevice of any other LFDI is refused with 403 (exit 6 for `client post`). Before, an aggregator could register any device the seed did not name, by first claim, unless `--assigned-devices-only` was given.
+  - **`--aggregator-first-claim`** (new, off) restores first-claim enrolment, for CSIP-AUS open enrolment only. **Warning:** with it, any aggregator can register, and from then on act for, any LFDI the seed does not name; neither the device nor another aggregator can take it back. Use it only for aggregators every party trusts, and name the devices of other parties in the seed.
+  - **`--assigned-devices-only`** is deprecated: it is the default; set, it overrides `--aggregator-first-claim`.
+  - Who notices: a deployment whose aggregators enrol devices the seed does not name. Name them in the seed with `managed_by`, or add `--aggregator-first-claim`.
+- **`server start`: stopping lets the server finish the event-status writes, the `event_status` records and the notifications queued, for one second at most.** What is left is discarded; the `event_status` records not written are counted in the last `event_transitions_dropped` record (go-ieee20305 v0.17.0). Requests that come while it stops are answered 503.
+- **`client run`: stopping lets the agent's handlers take the events queued for one second at most**, so that their Responses are posted; the `client run` bound of 5 s is unchanged. The agent's `Metrics.OnResponse` now runs on its observation goroutine: a `response` record can follow the post of the Response (go-ieee20305 v0.17.0).
+
+### Changed
+
+- go-ieee20305 v0.17.0 (was v0.16.0). SECURITY.md names v0.17.0 and the aggregator default; docs/server-config.md and docs/commands.md the flags; docs/json-output.md what `event_transitions_dropped` counts when the server stops.
+
+### Tests
+
+- `cmd/cmd_test.go` `TestAggregatorFirstClaim` (was `TestAssignedDevicesOnly`): an aggregator's post of an EndDevice the seed does not name is refused by default and with `--assigned-devices-only` (exit 6), and accepted with `--aggregator-first-claim` alone. Against v0.11.0 the default accepts it, and the flag does not exist.
+- The whole suite, with `-race`, against go-ieee20305 v0.17.0.
+
+---
+
 ## v0.11.0
 
 **Date:** 2026-12-05

@@ -180,7 +180,7 @@ standard error then names those not written:
 | `control_issued`, `control_cancelled`, `default_set` | server | `href`, `mrid`, `resource`, `settings`, `start`, `end` |
 | `response` | server | `href` (where stored), `mrid` (the event answered), `lfdi`, `code` |
 | `event_status` | server | `resource` (the element), `status` (its new EventStatus). Written once the server has stored that status. When the server's writer of statuses falls behind, an event's statuses not yet written may be replaced by its latest, and only that one is recorded; when 256 records wait to be written, more are not recorded (go-ieee20305 v0.12.0); they are counted in `event_transitions_dropped` |
-| `event_transitions_dropped` | server | `dropped`: how many changes of event status the server stored but did not record since the last such record (go-ieee20305 `Stats.DroppedEventTransitions`); `message`. Looked at every second, and once more when the server stops |
+| `event_transitions_dropped` | server | `dropped`: how many changes of event status the server stored but did not record since the last such record, or did not record because the server stopped before it could, within its drain of one second (go-ieee20305 v0.17.0, `Stats.DroppedEventTransitions`); `message`. Looked at every second, and once more when the server stops |
 | `request` | server | `status` (the method), `resource`, `code` (the HTTP status), `message` (the duration): every request with `--log-requests`, and 5xx answers always |
 | `log`, `warning`, `error` | server | `message`: what the server logs (registrations, subscriptions, failed notifications) |
 | `control_socket`, `advertised` | server | `address` or `message` |

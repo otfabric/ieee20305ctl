@@ -515,7 +515,9 @@ type Event struct {
 	Address  string         `json:"address,omitempty"`
 	Code     int            `json:"code,omitempty"`
 	// Dropped is how many notifications client subscribe did not write
-	// (notifications_dropped).
+	// (notifications_dropped), records not written (events_dropped), or
+	// changes of event status the server did not record
+	// (event_transitions_dropped).
 	Dropped int64  `json:"dropped,omitempty"`
 	Message string `json:"message,omitempty"`
 }

@@ -152,6 +152,14 @@ Every record has `time` and `event`; the other fields are set as the event
 has them: `href`, `resource`, `status`, `mrid`, `settings`, `start`, `end`,
 `lfdi`, `address`, `code`, `dropped`, `message`.
 
+`client run` and `server start` write their records on a goroutine of their
+own, so that no goroutine of the agent or the server waits for standard
+output. Up to 1024 records wait for it; a record beyond that is dropped and
+counted, and an `events_dropped` record precedes the next one written. When
+the command stops it waits at most 2 s for the records still queued, and
+standard error then names those not written:
+`ieee20305ctl: <n> records not written: the output did not keep up`.
+
 | `event` | From | Fields |
 |---------|------|--------|
 | `listening` | run, subscribe, server | `address`; `message`: the URL |
@@ -170,10 +178,13 @@ has them: `href`, `resource`, `status`, `mrid`, `settings`, `start`, `end`,
 | `device_provisioned` | server | `href`, `lfdi`, `message` (SFDI, role, edition) |
 | `control_issued`, `control_cancelled`, `default_set` | server | `href`, `mrid`, `resource`, `settings`, `start`, `end` |
 | `response` | server | `href` (where stored), `mrid` (the event answered), `lfdi`, `code` |
-| `event_status` | server | `resource` (the element), `status` (its new EventStatus). Written once the server has stored that status. When the server's writer of statuses falls behind, an event's statuses not yet written may be replaced by its latest, and only that one is recorded; when 256 records wait to be written, more are not recorded (go-ieee20305 v0.12.0) |
+| `event_status` | server | `resource` (the element), `status` (its new EventStatus). Written once the server has stored that status. When the server's writer of statuses falls behind, an event's statuses not yet written may be replaced by its latest, and only that one is recorded; when 256 records wait to be written, more are not recorded (go-ieee20305 v0.12.0); they are counted in `event_transitions_dropped` |
+| `event_transitions_dropped` | server | `dropped`: how many changes of event status the server stored but did not record since the last such record (go-ieee20305 `Stats.DroppedEventTransitions`); `message`. Looked at every second, and once more when the server stops |
 | `request` | server | `status` (the method), `resource`, `code` (the HTTP status), `message` (the duration): every request with `--log-requests`, and 5xx answers always |
 | `log`, `warning`, `error` | server | `message`: what the server logs (registrations, subscriptions, failed notifications) |
 | `control_socket`, `advertised` | server | `address` or `message` |
+| `events_dropped` | run, server | `dropped`: how many records were not written since the last such record, because 1024 waited for standard output; `message`. Written before the next record, or when the command stops |
+| `warning` (when stopping) | run, server | `message`: what the stop abandoned. `server start` waits at most 5 s for the requests in progress (then closes their connections) and at most 5 s for the server; `client run` waits at most 5 s for the agent. Callbacks still running are counted |
 
 ```json
 {"time":"2026-10-22T23:10:05.048Z","event":"der_control","resource":"/derp/1","status":"Active","mrid":"122A93076031BBB49505D8861E1FB781","settings":[{"name":"opModExpLimW","value":{"value":1500,"multiplier":0},"text":"1500 W"}],"start":"2026-10-22T23:10:04Z","end":"2026-10-22T23:20:04Z"}

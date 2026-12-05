@@ -4,6 +4,48 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.10.0
+
+**Date:** 2026-12-05
+**Previous release:** v0.9.0
+
+`server start` and `client run` write their records on a goroutine of their own, so a standard output that does not keep up (a pipe whose reader stopped, a paused terminal) no longer holds up the server or the agent. Both stop within bounds and report what they abandon. `server start` also reports the event-status changes go-ieee20305 did not record. No command, flag or exit code changes. Built on go-ieee20305 v0.14.0, as before.
+
+### Breaking
+
+- **`server start`, `client run`: records that standard output does not keep up with are dropped and counted.**
+  - Up to 1024 records wait for standard output. A record beyond that is dropped, and a new `events_dropped` record (`dropped`, `message`) is written before the next one.
+  - When the command stops, it waits at most 2 s for the records still queued. Standard error then names those not written (`ieee20305ctl: <n> records not written: the output did not keep up`).
+  - Before, every record was written under one lock shared by the whole process, on the goroutines of go-ieee20305 that serve every device: request handling, in-band registration, the notifier and the writer of event statuses. A standard output that took nothing stopped them all, and kept the command from returning.
+- **`server start` stops gracefully, within bounds.**
+  - First, it stops accepting connections and waits at most 5 s for the requests in progress. Before, it closed their connections at once.
+  - Then it waits at most 5 s for the server's background work.
+  - What it abandons is recorded as a `warning` record: requests whose connections were closed, a server that did not stop, and callbacks still running.
+- **`client run` waits at most 5 s for the agent when it stops.** An agent that does not stop in time, and callbacks still running, are recorded as `warning`.
+
+### Added
+
+- **`server start`: `event_transitions_dropped` records.** go-ieee20305 counts the event-status changes it stored but did not report to the CLI, because 256 waited to be reported (`Stats.DroppedEventTransitions`, since v0.12.0). The count is checked every second and once more when the server stops; a record with the increase (`dropped`) is written whenever it has grown.
+
+### Documentation
+
+- docs/json-output.md: the records' queue, `events_dropped`, `event_transitions_dropped`, and the `warning` records of the stop. The help of `server start` names the two new records.
+
+### Tests
+
+- `cmd/blocking_output_test.go`:
+  - `TestC01ServerBlockingStandardOutput`: with a standard output that takes nothing, `server start --log-requests` answers `client dcap` four times, then stops within its bounds once interrupted and names the records not written. Against v0.9.0 it fails: the server does not answer.
+  - `TestC01ClientRunBlockingStandardOutput`: with a standard output that takes nothing, `client run --polls --duration 3s` returns within its bounds and names the records not written. Against v0.9.0 it fails: `client run` does not return.
+- `cmd/server/stopping_test.go`:
+  - `TestStoppingIsBounded`: a server that does not stop is abandoned after its bound and said so; callbacks still running are counted.
+  - `TestStoppingDrainIsBounded`: a request in progress delays the stop by its bound at most.
+  - `TestEventTransitionsDroppedReported`: the dropped event transitions are reported as they grow, and at the stop. v0.9.0 has no such record.
+  - Also `TestStartWritesThroughTheQueue`, `TestStartOutputFails` and `TestStartAdvertise`.
+- `cmd/client`: `TestCloseAgentIsBounded`, `TestAgentMetricsPolls`; `cmd`: `TestClientRunOutputFails`.
+- `internal/emit`: `TestWriterDropsAndCounts`, `TestWriterCountsAtTheEnd`, `TestWriterCloseIsBounded`, `TestWriterOutputFails`.
+
+---
+
 ## v0.9.0
 
 **Date:** 2026-12-04

@@ -9,7 +9,7 @@ version below, up to the `---` that ends it, is the release's notes.
 **Date:** 2026-12-05
 **Previous release:** v0.11.0
 
-Built on go-ieee20305 v0.17.0 (was v0.16.0), which fixes GHSA-wrc5-8497-9hj3, and go-ieee20305/tlsccm v0.7.0 (was v0.6.0). One flag is added and one deprecated; no exit code changes. The behaviours below change with the library (go-ieee20305 RELEASE.md, v0.17.0).
+Built on go-ieee20305 v0.18.0 (was v0.16.0; its v0.17.0 fixes GHSA-wrc5-8497-9hj3) and go-ieee20305/tlsccm v0.7.0 (was v0.6.0), which fixes GHSA-pxh7-w6m6-hjvq for `server start --ccm8`. One flag is added and one deprecated; no exit code changes. The behaviours below change with the libraries (go-ieee20305 RELEASE.md, v0.17.0 and v0.18.0; go-ieee20305/tlsccm RELEASE.md, v0.7.0). go-ieee20305 v0.18.0 moves the `Metrics`, `Logger` and `RetryPolicy` of a `client.Client` off the goroutine of its calls. The tool sets none of them (`internal/conn/conn.go`), so nothing changes for it.
 
 ### Breaking
 
@@ -19,16 +19,16 @@ Built on go-ieee20305 v0.17.0 (was v0.16.0), which fixes GHSA-wrc5-8497-9hj3, an
   - Who notices: a deployment whose aggregators enrol devices the seed does not name. Name them in the seed with `managed_by`, or add `--aggregator-first-claim`.
 - **`server start`: stopping lets the server finish the event-status writes, the `event_status` records and the notifications queued, for one second at most.** What is left is discarded; the `event_status` records not written are counted in the last `event_transitions_dropped` record (go-ieee20305 v0.17.0). Requests that come while it stops are answered 503.
 - **`client run`: stopping lets the agent's handlers take the events queued for one second at most**, so that their Responses are posted; the `client run` bound of 5 s is unchanged. The agent's `Metrics.OnResponse` now runs on its observation goroutine: a `response` record can follow the post of the Response (go-ieee20305 v0.17.0).
-- **`server start --ccm8`: the listener of go-ieee20305/tlsccm v0.7.0 calls a connection's `RemoteAddr` and `Close` on that connection's goroutine, never on the goroutine that accepts.** A panic in one ends that connection only and is logged at Warn. `HandshakeTimeout` (10 s) now bounds `RemoteAddr` and the handshake together. The tool's connections return from both at once (`internal/conn/limit.go`), so only the order in which connections of one source over its share are refused can differ (go-ieee20305/tlsccm RELEASE.md, v0.7.0).
+- **`server start --ccm8`: the listener of go-ieee20305/tlsccm v0.7.0 calls a connection's `RemoteAddr` and `Close` on that connection's goroutine, never on the goroutine that accepts.** A panic in one ends that connection only and is logged at Warn. `HandshakeTimeout` (10 s) now bounds `RemoteAddr` and the handshake together. The tool's connections return from both at once (`internal/conn/limit.go`), so only the order in which connections of one source over its share are refused can differ (go-ieee20305/tlsccm RELEASE.md, v0.7.0; GHSA-pxh7-w6m6-hjvq).
 
 ### Changed
 
-- go-ieee20305 v0.17.0 (was v0.16.0) and go-ieee20305/tlsccm v0.7.0 (was v0.6.0). SECURITY.md names both and the aggregator default; docs/server-config.md and docs/commands.md the flags; docs/json-output.md what `event_transitions_dropped` counts when the server stops.
+- go-ieee20305 v0.18.0 (was v0.16.0) and go-ieee20305/tlsccm v0.7.0 (was v0.6.0). SECURITY.md names both and the aggregator default; docs/server-config.md and docs/commands.md the flags; docs/json-output.md what `event_transitions_dropped` counts when the server stops.
 
 ### Tests
 
 - `cmd/cmd_test.go` `TestAggregatorFirstClaim` (was `TestAssignedDevicesOnly`): an aggregator's post of an EndDevice the seed does not name is refused by default and with `--assigned-devices-only` (exit 6), and accepted with `--aggregator-first-claim` alone. Against v0.11.0 the default accepts it, and the flag does not exist.
-- The whole suite, with `-race`, against go-ieee20305 v0.17.0.
+- The whole suite, with `-race`, and the e2e suite, against go-ieee20305 v0.18.0 and go-ieee20305/tlsccm v0.7.0.
 
 ---
 

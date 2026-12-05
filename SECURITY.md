@@ -30,7 +30,7 @@ energy.
 
 The protocol work is done by
 [go-ieee20305](https://github.com/otfabric/go-ieee20305) (v0.17.0, with
-tlsccm v0.6.0 for `--ccm8`); its
+tlsccm v0.7.0 for `--ccm8`); its
 [SECURITY.md](https://github.com/otfabric/go-ieee20305/blob/main/SECURITY.md)
 covers the TLS verification, device identity, authorization by LFDI and the
 library's own limits. This file covers what the tool adds and which of its

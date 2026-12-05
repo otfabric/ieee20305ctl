@@ -13,6 +13,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -261,7 +262,7 @@ func TestStartListenerFails(t *testing.T) {
 	t.Cleanup(func() { newServerListener = orig })
 	c := startConfig{Listen: "127.0.0.1:0", Cert: certFile, Key: keyFile, CA: certFile, Profile: "ieee20305", Edition: "2023", CCM8: true}
 	var out bytes.Buffer
-	_, err := c.run(context.Background(), format.NewStreamWriter(&out, format.FormatJSON))
+	_, err := c.run(context.Background(), format.NewStreamWriter(&out, format.FormatJSON), io.Discard)
 	e, ok := errs.As(err)
 	if !ok || e.Kind != errs.KindInvalidInput || e.Code != errs.CodeInvalidCertificate || !errors.Is(err, refused) {
 		t.Fatalf("run: %v, want invalid_certificate", err)

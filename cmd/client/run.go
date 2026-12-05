@@ -5,6 +5,7 @@ package client
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/otfabric/ieee20305ctl/internal/conn"
+	"github.com/otfabric/ieee20305ctl/internal/emit"
 	"github.com/otfabric/ieee20305ctl/internal/errs"
 	"github.com/otfabric/ieee20305ctl/internal/format"
 	"github.com/otfabric/ieee20305ctl/internal/ieee"
@@ -69,40 +71,27 @@ not fix (a refused certificate, a PIN that does not match), with that error's ex
 					return errs.InvalidInput(errs.CodeInvalidInput, "--notify-max-connections must not be negative (0: no limit)", nil)
 				}
 				return nil
-			}, c.run)
+			}, func(ctx context.Context, out *format.StreamWriter) (int, error) {
+				return c.run(ctx, out, cmd.ErrOrStderr())
+			})
 		},
 	}
 	runner.RegisterCommandCfg(cmd, &c)
 	return cmd
 }
 
-// lockedWriter serializes the records of the agent's goroutines.
-type lockedWriter struct {
-	mu  sync.Mutex
-	out *format.StreamWriter
-	err error
-}
-
-func (w *lockedWriter) write(e *types.Event) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.err == nil {
-		w.err = w.out.Write(e)
-	}
-}
-
 // agentMetrics turns what the agent reports into records.
 type agentMetrics struct {
-	w     *lockedWriter
+	w     *emit.Writer
 	polls bool
 }
 
 func (m agentMetrics) OnPoll(d time.Duration, err error) {
 	switch {
 	case err != nil:
-		m.w.write(&types.Event{Time: now(), Kind: "poll_failed", Message: err.Error()})
+		m.w.Write(&types.Event{Time: now(), Kind: "poll_failed", Message: err.Error()})
 	case m.polls:
-		m.w.write(&types.Event{Time: now(), Kind: "poll", Message: d.Round(time.Millisecond).String()})
+		m.w.Write(&types.Event{Time: now(), Kind: "poll", Message: d.Round(time.Millisecond).String()})
 	}
 }
 
@@ -111,18 +100,18 @@ func (m agentMetrics) OnEvent(agent.FunctionSet, schedule.Transition) {}
 // agentLog turns the agent's report of a failed start, which it retries,
 // into a start_failed record: before the agent has started, polls report
 // nothing. The rest of the agent's log is not written.
-type agentLog struct{ w *lockedWriter }
+type agentLog struct{ w *emit.Writer }
 
 func (agentLog) Debugf(string, ...any) {}
 func (agentLog) Infof(string, ...any)  {}
 func (l agentLog) Warnf(format string, args ...any) {
 	if strings.HasPrefix(format, "start failed") {
-		l.w.write(&types.Event{Time: now(), Kind: "start_failed", Message: fmt.Sprintf(format, args...)})
+		l.w.Write(&types.Event{Time: now(), Kind: "start_failed", Message: fmt.Sprintf(format, args...)})
 	}
 }
 func (l agentLog) Errorf(format string, args ...any) {
 	if strings.HasPrefix(format, "cannot start") {
-		l.w.write(&types.Event{Time: now(), Kind: "start_failed", Message: fmt.Sprintf(format, args...)})
+		l.w.Write(&types.Event{Time: now(), Kind: "start_failed", Message: fmt.Sprintf(format, args...)})
 	}
 }
 
@@ -131,7 +120,7 @@ func (m agentMetrics) OnResponse(fs agent.FunctionSet, status uint8, err error) 
 	if err != nil {
 		e.Kind, e.Message = "response_failed", err.Error()
 	}
-	m.w.write(e)
+	m.w.Write(e)
 }
 
 var functionSetEvents = map[agent.FunctionSet]string{
@@ -139,7 +128,16 @@ var functionSetEvents = map[agent.FunctionSet]string{
 	agent.Prepayment: "supply_override", agent.FlowReservation: "flow_reservation",
 }
 
-func (c *runConfig) run(ctx context.Context, out *format.StreamWriter) (int, error) {
+// closeTimeout bounds the wait for the agent when client run stops. A
+// variable for the tests.
+var closeTimeout = 5 * time.Second
+
+// run runs the agent until ctx ends or it fails. Its records go through an
+// emit.Writer: no goroutine of the agent waits for out. When it stops it
+// stops the notification listener, then the agent, at most closeTimeout,
+// and reports what it abandons; the records out did not take are counted
+// on stderr.
+func (c *runConfig) run(ctx context.Context, out *format.StreamWriter, stderr io.Writer) (code int, err error) {
 	d, err := c.Connect()
 	if err != nil {
 		return 0, err
@@ -149,8 +147,24 @@ func (c *runConfig) run(ctx context.Context, out *format.StreamWriter) (int, err
 		ctx, cancel = context.WithTimeout(ctx, c.Duration)
 		defer cancel()
 	}
-	w := &lockedWriter{out: out}
+	w := emit.New(out)
 	var a *agent.Agent
+	var stopListener func()
+	defer func() {
+		if stopListener != nil {
+			stopListener()
+		}
+		if a != nil {
+			closeAgent(a, w)
+		}
+		n, werr := w.Close()
+		if n > 0 {
+			_, _ = fmt.Fprintf(stderr, "ieee20305ctl: %d records not written: the output did not keep up\n", n)
+		}
+		if err == nil && werr != nil {
+			code, err = 0, errs.Output(errs.CodeOutputWriteFailed, werr)
+		}
+	}()
 	var started sync.Once
 	transition := func(fs agent.FunctionSet) func(context.Context, schedule.Transition) error {
 		return func(_ context.Context, t schedule.Transition) error {
@@ -163,7 +177,7 @@ func (c *runConfig) run(ctx context.Context, out *format.StreamWriter) (int, err
 			if b, ok := ieee.BaseOf(t.Event.Value); ok {
 				e.Settings = ieee.Settings(b)
 			}
-			w.write(e)
+			w.Write(e)
 			return nil
 		}
 	}
@@ -180,7 +194,7 @@ func (c *runConfig) run(ctx context.Context, out *format.StreamWriter) (int, err
 			if h, ok := doc.(ieee20305.Hrefer); ok {
 				e.Href = h.GetHref()
 			}
-			w.write(e)
+			w.Write(e)
 			return nil
 		},
 		OnAssignments: func(_ context.Context, f []*ieee20305.FunctionSetAssignments) error {
@@ -195,9 +209,9 @@ func (c *runConfig) run(ctx context.Context, out *format.StreamWriter) (int, err
 						e.Message = fmt.Sprintf("registered with PIN %d", st.Registration.PIN)
 					}
 				}
-				w.write(e)
+				w.Write(e)
 			})
-			w.write(&types.Event{Time: now(), Kind: "assignments", Message: fmt.Sprintf("%d FunctionSetAssignments", len(f))})
+			w.Write(&types.Event{Time: now(), Kind: "assignments", Message: fmt.Sprintf("%d FunctionSetAssignments", len(f))})
 			return nil
 		},
 		Metrics: agentMetrics{w: w, polls: c.Polls},
@@ -210,16 +224,15 @@ func (c *runConfig) run(ctx context.Context, out *format.StreamWriter) (int, err
 			return powerMirror(d, "ieee20305ctl", c.Power).MirrorMeterReading, nil
 		}
 	}
-	var stopListener func()
 	if c.Listen != "" {
 		cfg.NotificationURI = c.NotifyURL
 		cfg.SubscribedPollRate = c.Subscribed
 	}
-	a, err = agent.New(cfg)
+	ag, err := agent.New(cfg)
 	if err != nil {
 		return 0, errs.InvalidInput(errs.CodeInvalidConfig, err.Error(), err)
 	}
-	defer a.Close()
+	a = ag
 	if c.Listen != "" {
 		mux := http.NewServeMux()
 		mux.Handle("/notify", a.NotificationHandler())
@@ -228,16 +241,33 @@ func (c *runConfig) run(ctx context.Context, out *format.StreamWriter) (int, err
 			return 0, err
 		}
 		stopListener = stop
-		defer stopListener()
-		w.write(&types.Event{Time: now(), Kind: "listening", Address: local})
+		w.Write(&types.Event{Time: now(), Kind: "listening", Address: local})
 	}
 	if err := a.Run(ctx); err != nil && ctx.Err() == nil {
 		return 0, conn.Classify(err, false)
 	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.err != nil {
-		return 0, errs.Output(errs.CodeOutputWriteFailed, w.err)
-	}
 	return errs.ExitOK, nil
+}
+
+// closeAgent closes a, waiting at most closeTimeout, and reports what it
+// abandons.
+func closeAgent(a interface {
+	Close()
+	AbandonedCallbacks() int
+}, w *emit.Writer) {
+	done := make(chan struct{})
+	go func() {
+		a.Close()
+		close(done)
+	}()
+	t := time.NewTimer(closeTimeout)
+	defer t.Stop()
+	select {
+	case <-done:
+		if n := a.AbandonedCallbacks(); n > 0 {
+			w.Write(&types.Event{Time: now(), Kind: "warning", Message: fmt.Sprintf("stopping: %d callbacks of the agent were still running and are abandoned", n)})
+		}
+	case <-t.C:
+		w.Write(&types.Event{Time: now(), Kind: "warning", Message: fmt.Sprintf("stopping: the agent did not stop within %s; its work is abandoned", closeTimeout)})
+	}
 }

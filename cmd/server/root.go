@@ -24,10 +24,12 @@ import (
 	ieee20305 "github.com/otfabric/go-ieee20305"
 	"github.com/otfabric/go-ieee20305/discovery"
 	"github.com/otfabric/go-ieee20305/security"
+	"github.com/otfabric/go-ieee20305/server"
 	"github.com/otfabric/go-ieee20305/tlsccm"
 	"github.com/spf13/cobra"
 
 	"github.com/otfabric/ieee20305ctl/internal/conn"
+	"github.com/otfabric/ieee20305ctl/internal/emit"
 	"github.com/otfabric/ieee20305ctl/internal/errs"
 	"github.com/otfabric/ieee20305ctl/internal/format"
 	"github.com/otfabric/ieee20305ctl/internal/ieee"
@@ -87,13 +89,18 @@ certificates --ca verifies. Its DeviceCapability is at /dcap.
 
 Records: listening; device_provisioned per device of the seed; control_issued per
 control; then log (registrations, subscriptions), response, notification, event_status
-and, with --log-requests, request. With --format json the records are JSON Lines.`,
+and, with --log-requests, request. Records that standard output does not keep up with
+are dropped and counted (events_dropped); changes of event status the server did not
+record are counted too (event_transitions_dropped). With --format json the records are
+JSON Lines.`,
 		Example: `  ieee20305ctl server start --cert server.pem --key server.key --ca ca.pem --config seed.yaml
   ieee20305ctl server start --cert server.pem --key server.key --ca ca.pem --config seed.yaml \
       --control-socket /tmp/ieee20305.sock --format json`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runner.RunStream(cmd, c.Format, c.validate, c.run)
+			return runner.RunStream(cmd, c.Format, c.validate, func(ctx context.Context, out *format.StreamWriter) (int, error) {
+				return c.run(ctx, out, cmd.ErrOrStderr())
+			})
 		},
 	}
 	runner.RegisterCommandCfg(cmd, &c)
@@ -142,7 +149,22 @@ func newHTTPServer(h http.Handler) *http.Server {
 		IdleTimeout: idleTimeout, MaxHeaderBytes: maxHeaderBytes, ErrorLog: log.New(io.Discard, "", 0)}
 }
 
-func (c *startConfig) run(ctx context.Context, out *format.StreamWriter) (int, error) {
+// The bounds of the stop of server start: the requests in progress, then
+// the server's background work; emit.DrainTimeout bounds the records still
+// queued. statsInterval is how often the counters of the server are looked
+// at. Variables for the tests.
+var (
+	drainTimeout  = 5 * time.Second
+	closeTimeout  = 5 * time.Second
+	statsInterval = time.Second
+)
+
+// run serves until ctx ends. Its records go through an emit.Writer: no
+// goroutine of the server waits for out. When it stops it waits for the
+// requests in progress, then for the server, each at most its bound, and
+// reports what it abandons; the records out did not take are counted on
+// stderr.
+func (c *startConfig) run(ctx context.Context, out *format.StreamWriter, stderr io.Writer) (code int, err error) {
 	cert, err := conn.LoadKeyPair(c.Cert, c.Key)
 	if err != nil {
 		return 0, err
@@ -162,36 +184,41 @@ func (c *startConfig) run(ctx context.Context, out *format.StreamWriter) (int, e
 		ctx, cancel = context.WithTimeout(ctx, c.Duration)
 		defer cancel()
 	}
-	var mu sync.Mutex
-	var werr error
-	emit := func(e *types.Event) {
-		mu.Lock()
-		defer mu.Unlock()
-		if werr == nil {
-			werr = out.Write(e)
+	w := emit.New(out)
+	record := w.Write
+	var stop stopping
+	defer func() {
+		stop.run(record)
+		n, werr := w.Close()
+		if n > 0 {
+			_, _ = fmt.Fprintf(stderr, "ieee20305ctl: %d records not written: the output did not keep up\n", n)
 		}
-	}
+		if err == nil && werr != nil {
+			code, err = 0, errs.Output(errs.CodeOutputWriteFailed, werr)
+		}
+	}()
 	edition, _ := ieee20305.ParseEdition(c.Edition)
 	inner, err := net.Listen("tcp", c.Listen)
 	if err != nil {
 		return 0, errs.New(errs.KindTransport, errs.CodeListenFailed, fmt.Sprintf("listen on %s: %v", c.Listen, err), err)
 	}
 	addr := inner.Addr().String()
-	emit(&types.Event{Time: time.Now().UTC(), Kind: "listening", Address: addr,
+	record(&types.Event{Time: time.Now().UTC(), Kind: "listening", Address: addr,
 		Message: fmt.Sprintf("https://%s/dcap (%s, %s)", addr, c.Profile, edition)})
 	s, err := site.New(ctx, site.Options{Profile: c.Profile, Edition: edition, InBand: c.InBand, AssignedDevicesOnly: c.AssignedOnly, ServerCert: cert,
-		DeviceCAs: roots, CCM8: c.CCM8, NotifyLoopback: c.NotifyLoopback, LogRequests: c.LogRequests, Events: emit}, seed)
+		DeviceCAs: roots, CCM8: c.CCM8, NotifyLoopback: c.NotifyLoopback, LogRequests: c.LogRequests, Events: record}, seed)
 	if err != nil {
 		_ = inner.Close()
 		return 0, errs.InvalidInput(errs.CodeInvalidConfig, "the seed: "+err.Error(), err)
 	}
-	defer func() { _ = s.Close() }()
+	stop.server = siteServer{s}
+	stop.watchStats(ctx, record)
 	if c.ControlSocket != "" {
 		if err := s.ServeControl(ctx, c.ControlSocket); err != nil {
 			_ = inner.Close()
 			return 0, errs.New(errs.KindTransport, errs.CodeControlSocketFailed, fmt.Sprintf("the control socket %s: %v", c.ControlSocket, err), err)
 		}
-		emit(&types.Event{Time: time.Now().UTC(), Kind: "control_socket", Address: c.ControlSocket})
+		record(&types.Event{Time: time.Now().UTC(), Kind: "control_socket", Address: c.ControlSocket})
 	}
 	hs := newHTTPServer(s.Server)
 	l, err := newServerListener(inner, c.MaxConns, c.CCM8, cert, roots, hs)
@@ -200,27 +227,133 @@ func (c *startConfig) run(ctx context.Context, out *format.StreamWriter) (int, e
 		return 0, errs.InvalidInput(errs.CodeInvalidCertificate, err.Error(), err)
 	}
 	go func() { _ = hs.Serve(l) }()
-	defer func() { _ = hs.Close() }()
+	stop.hs = hs
 	if c.Advertise {
 		port, _ := strconv.Atoi(addr[strings.LastIndex(addr, ":")+1:])
 		host, _ := os.Hostname()
-		adv, err := discovery.Advertise(ctx, discovery.Service{Instance: "ieee20305ctl " + host, Port: port,
+		adv, err := advertise(ctx, discovery.Service{Instance: "ieee20305ctl " + host, Port: port,
 			TXT: map[string]string{discovery.KeyTXTVersion: "1", discovery.KeyDcap: "/dcap", discovery.KeyHTTPS: strconv.Itoa(port)}},
 			discovery.AdvertiseOptions{})
 		if err != nil {
-			emit(&types.Event{Time: time.Now().UTC(), Kind: "warning", Message: "DNS-SD advertisement: " + err.Error()})
+			record(&types.Event{Time: time.Now().UTC(), Kind: "warning", Message: "DNS-SD advertisement: " + err.Error()})
 		} else {
-			defer func() { _ = adv.Close() }()
-			emit(&types.Event{Time: time.Now().UTC(), Kind: "advertised", Message: discovery.ServiceType + " port " + strconv.Itoa(port)})
+			stop.adv = adv
+			record(&types.Event{Time: time.Now().UTC(), Kind: "advertised", Message: discovery.ServiceType + " port " + strconv.Itoa(port)})
 		}
 	}
 	<-ctx.Done()
-	mu.Lock()
-	defer mu.Unlock()
-	if werr != nil {
-		return 0, errs.Output(errs.CodeOutputWriteFailed, werr)
-	}
 	return errs.ExitOK, nil
+}
+
+// advertise is discovery.Advertise; a test replaces it.
+var advertise = func(ctx context.Context, s discovery.Service, o discovery.AdvertiseOptions) (interface{ Close() error }, error) {
+	return discovery.Advertise(ctx, s, o)
+}
+
+// stopping is what server start stops when it returns, in this order: the
+// HTTP server (the requests in progress end, at most drainTimeout), the
+// DNS-SD advertisement, the counters of the server, the server (its
+// background work, at most closeTimeout).
+type stopping struct {
+	hs        *http.Server
+	adv       interface{ Close() error }
+	server    stoppable
+	stats     func() // stops watchStats and waits for it
+	reported  uint64 // the dropped event transitions reported
+	statsLock sync.Mutex
+}
+
+// stoppable is the server of a site, as stopping sees it.
+type stoppable interface {
+	Close() error
+	AbandonedCallbacks() int
+	Stats() server.Stats
+}
+
+// siteServer is the stoppable of a site.
+type siteServer struct{ *site.Site }
+
+func (s siteServer) AbandonedCallbacks() int { return s.Server.AbandonedCallbacks() }
+func (s siteServer) Stats() server.Stats     { return s.Server.Stats() }
+
+func (s *stopping) run(record func(*types.Event)) {
+	if s.hs != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), drainTimeout)
+		err := s.hs.Shutdown(ctx)
+		cancel()
+		if err != nil {
+			_ = s.hs.Close()
+			record(warning(fmt.Sprintf("stopping: the requests in progress did not end within %s; their connections were closed", drainTimeout)))
+		}
+	}
+	if s.adv != nil {
+		_ = s.adv.Close()
+	}
+	if s.server == nil {
+		return
+	}
+	if s.stats != nil {
+		s.stats()
+	}
+	done := make(chan struct{})
+	go func() {
+		_ = s.server.Close()
+		close(done)
+	}()
+	t := time.NewTimer(closeTimeout)
+	defer t.Stop()
+	select {
+	case <-done:
+		if n := s.server.AbandonedCallbacks(); n > 0 {
+			record(warning(fmt.Sprintf("stopping: %d callbacks of the server were still running and are abandoned", n)))
+		}
+	case <-t.C:
+		record(warning(fmt.Sprintf("stopping: the server did not stop within %s; its background work is abandoned", closeTimeout)))
+	}
+	s.reportStats(record)
+}
+
+// watchStats reports the event transitions the server did not tell
+// (Stats.DroppedEventTransitions) every statsInterval, until ctx ends or
+// the server stops.
+func (s *stopping) watchStats(ctx context.Context, record func(*types.Event)) {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	s.stats = func() {
+		cancel()
+		<-done
+	}
+	go func() {
+		defer close(done)
+		t := time.NewTicker(statsInterval)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				s.reportStats(record)
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+}
+
+// reportStats writes an event_transitions_dropped record when the server
+// dropped event transitions since the last one.
+func (s *stopping) reportStats(record func(*types.Event)) {
+	s.statsLock.Lock()
+	defer s.statsLock.Unlock()
+	n := s.server.Stats().DroppedEventTransitions
+	if n <= s.reported {
+		return
+	}
+	record(&types.Event{Time: time.Now().UTC(), Kind: "event_transitions_dropped", Dropped: int64(n - s.reported), //nolint:gosec // a count
+		Message: fmt.Sprintf("%d changes of event status not reported: the server's event writer did not keep up", n-s.reported)})
+	s.reported = n
+}
+
+func warning(msg string) *types.Event {
+	return &types.Event{Time: time.Now().UTC(), Kind: "warning", Message: msg}
 }
 
 // serverListener is the TLS listener of server start on inner, at most

@@ -168,7 +168,8 @@ standard error then names those not written:
 | `der_control`, `load_control`, `message`, `price`, `supply_override`, `flow_reservation` | run | An event of a function set: `status` (`Scheduled`, `Active`, `Completed`, `Cancelled`, `Superseded`), `mrid`, `resource` (the program), `start`, `end`; `settings` for a DER control |
 | `default_control` | run | `href`, `settings` |
 | `response`, `response_failed` | run | `code` (the Response status: 1 received, 2 started, 3 completed, 6 cancelled, 7 superseded), `status` (its name), `resource` (the function set); `message` when it failed |
-| `poll`, `poll_failed` | run | `message`: the duration or the error (`poll` only with `--polls`) |
+| `poll`, `poll_failed` | run | `message`: the duration or the error (`poll` only with `--polls`). Reported by the agent from a queue of its own (go-ieee20305 v0.15.0): when the command stops it waits for the reports still queued, within its bound of 5 s |
+| `observations_dropped` | run | `dropped`: how many poll reports and log records of the agent were not written because its queue of 64 was full (go-ieee20305 `Agent.DroppedObservations`); `message`. Written once, when the command stops |
 | `start_failed` | run | `message`: why the agent could not start (it tries again with backoff, or stops when waiting cannot help) |
 | `subscribed`, `unsubscribed` | subscribe | `href` (the Subscription), `resource` |
 | `notification` | subscribe | `resource` (subscribed), `code` and `status` (0 `changed`, or why the server cancelled), `href` and `message` (the document carried) |

@@ -4,6 +4,32 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.11.0
+
+**Date:** 2026-12-05
+**Previous release:** v0.10.0
+
+Built on go-ieee20305 v0.16.0 (was v0.14.0); go-ieee20305/tlsccm stays at v0.6.0. No command, flag or exit code changes. The behaviours below change with the library (go-ieee20305 RELEASE.md, v0.15.0 and v0.16.0).
+
+### Breaking
+
+- **`server start`: a device's post of mirror readings that would create or update more than 4096 items is refused with 413**, and stores nothing (go-ieee20305 v0.16.0). Before, the readings beyond the list limits were trimmed after the post.
+- **`server start`: the `event_status` records of different events may come in another order than before.** Those of one event keep their order (go-ieee20305 v0.16.0).
+- **`client run`: the agent reports its polls and log records from a queue of its own** (go-ieee20305 v0.15.0). The `poll`, `poll_failed` and `start_failed` records can follow the end of the agent's run. When `client run` stops it now waits for them, within its bound of 5 s, before it writes the last records. When the agent's queue of 64 was full, a new `observations_dropped` record (`dropped`, `message`) says how many it did not write.
+- **`client run --notify-listen`: a notification of a subscription whose previous notification is still being handled is answered 503 at once** with `Retry-After: 1`, and the server sends it again (go-ieee20305 v0.15.0). Before, it waited for its turn.
+- **`client run`: the handlers of the assignments and the default control run on a goroutine of the agent's own**, and a poll waits for them at most 10 s (go-ieee20305 v0.15.0). The handlers of ieee20305ctl only queue a record, so they return at once.
+
+### Changed
+
+- go-ieee20305 v0.16.0 (was v0.14.0). SECURITY.md names v0.16.0 and the bound of a post of mirror readings; docs/json-output.md the `observations_dropped` record and when the `poll` records are written.
+
+### Tests
+
+- `cmd/client/close_test.go` `TestCloseAgentIsBounded`: callbacks of the agent that end within the bound are waited for and not reported as abandoned, and the agent's dropped records give an `observations_dropped` record. Against v0.10.0 it fails: the callbacks still running at `Close` are reported as abandoned at once, and there is no `observations_dropped` record.
+- The whole suite, with `-race`, against go-ieee20305 v0.16.0.
+
+---
+
 ## v0.10.0
 
 **Date:** 2026-12-05

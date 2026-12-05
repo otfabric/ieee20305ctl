@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"sync"
@@ -249,12 +250,19 @@ func (c *runConfig) run(ctx context.Context, out *format.StreamWriter, stderr io
 	return errs.ExitOK, nil
 }
 
-// closeAgent closes a, waiting at most closeTimeout, and reports what it
-// abandons.
-func closeAgent(a interface {
+// stoppableAgent is the agent as closeAgent sees it.
+type stoppableAgent interface {
 	Close()
 	AbandonedCallbacks() int
-}, w *emit.Writer) {
+	DroppedObservations() uint64
+}
+
+// closeAgent closes a and waits, at most closeTimeout in all, for it and
+// for the goroutines it left running (its log records and poll reports
+// still queued, which become records), then reports what it abandons and
+// the agent's records it dropped.
+func closeAgent(a stoppableAgent, w *emit.Writer) {
+	deadline := time.Now().Add(closeTimeout)
 	done := make(chan struct{})
 	go func() {
 		a.Close()
@@ -264,10 +272,19 @@ func closeAgent(a interface {
 	defer t.Stop()
 	select {
 	case <-done:
-		if n := a.AbandonedCallbacks(); n > 0 {
+		n := a.AbandonedCallbacks()
+		for n > 0 && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+			n = a.AbandonedCallbacks()
+		}
+		if n > 0 {
 			w.Write(&types.Event{Time: now(), Kind: "warning", Message: fmt.Sprintf("stopping: %d callbacks of the agent were still running and are abandoned", n)})
 		}
 	case <-t.C:
 		w.Write(&types.Event{Time: now(), Kind: "warning", Message: fmt.Sprintf("stopping: the agent did not stop within %s; its work is abandoned", closeTimeout)})
+	}
+	if n := a.DroppedObservations(); n > 0 {
+		w.Write(&types.Event{Time: now(), Kind: "observations_dropped", Dropped: int64(min(n, math.MaxInt64)), //nolint:gosec // bounded above
+			Message: fmt.Sprintf("%d poll reports and log records of the agent not written: the agent's queue of them was full", n)})
 	}
 }

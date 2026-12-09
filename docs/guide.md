@@ -1,14 +1,14 @@
 # ieee20305ctl guide: common scenarios
 
-Each scenario shows the commands and what they print. The output is real:
-recorded on 2026-10-22 with ieee20305ctl v0.2.0 (go-ieee20305 v0.5.1),
-against ieee20305ctl's own server and, where noted, against the GridAPPS-D
-and Envoy servers of
-[ieee20305-interop](https://github.com/otfabric/ieee20305-interop) v0.2.0.
-The recordings against GridAPPS-D and Envoy (sections 10 and 11) have not
-been made again with a later version: they predate the schema validation of
-server documents that ieee20305ctl does from v0.7.0 on. Identifiers, times
-and ports differ on every run.
+Each scenario shows the commands and what they print. The output is real.
+Sections 1 to 9 and 12 were recorded on 2026-10-22 with ieee20305ctl v0.2.0
+(go-ieee20305 v0.5.1) against ieee20305ctl's own server. Sections 10 and 11
+were recorded on 2026-12-09 with ieee20305ctl v0.12.0 (go-ieee20305 v0.18.0,
+go-ieee20305/tlsccm v0.7.0) against the GridAPPS-D (v0.20.0) and Envoy
+(v2.6.0) servers of
+[ieee20305-interop](https://github.com/otfabric/ieee20305-interop) v0.4.6;
+ieee20305ctl checked every document of theirs against the schema.
+Identifiers, times and ports differ on every run.
 
 1. [A test PKI](#1-a-test-pki)
 2. [A server for development](#2-a-server-for-development)
@@ -361,7 +361,7 @@ GridAPPS-D server of ieee20305-interop, seeded with its `csip` fixture:
 
 ```console
 $ ieee20305ctl client dcap
-error: the TLS handshake failed: … remote error: tls: handshake failure (the server may refuse the certificate, or offer only CCM_8: try --ccm8)
+error: the TLS handshake failed: ieee20305: unavailable: GET /dcap: Get "https://127.0.0.1:19443/dcap": remote error: tls: handshake failure (the server may refuse the certificate, or offer only CCM_8: try --ccm8)
 $ echo $?
 4
 
@@ -371,30 +371,38 @@ DeviceCapability https://127.0.0.1:19443/dcap (poll every 900 s)
   ResponseSetListLink                /rsps
   TimeLink                           /tm
   UsagePointListLink                 /upt
-  EndDeviceListLink                  /edev
+  EndDeviceListLink                  /edev (1)
   MirrorUsagePointListLink           /mup
   SelfDeviceLink                     /sdev
 
 $ ieee20305ctl client programs --ccm8
-/edev/59471700/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-22e309bfbb900388  primacy 1  "CSIP utility program"
+/edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-b74c46669fe2eecf  primacy 1  "CSIP utility program"
   default   opModConnect=true opModMaxLimW=100.00 %
   controls  2 (1 active)
-/edev/59471700/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ba243beea7d02afe  primacy 2  "CSIP aggregator program"
+/edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ec5c623d50bb3d72  primacy 2  "CSIP aggregator program"
   default   opModEnergize=true
   controls  1 (1 active)
 
 $ ieee20305ctl client run --ccm8 --pin 111115 --duration 5s
-23:18:45.373 started        /edev/59471700 lfdi DD8CA21CA64C5B63055E1462CBA559F4D1BAE7D5 registered with PIN 111115
-23:18:45.375 der_control    Scheduled resource /edev/59471700/…/derp/derp-22e309bfbb900388 mrid 5E1275F1CE2DCC8A3ED20D4300009F1C opModMaxLimW=50.00 % 23:18:39..00:18:39
-23:18:45.376 response       received resource DER 1
-23:18:45.376 der_control    Active resource /edev/59471700/…/derp/derp-22e309bfbb900388 mrid 5E1275F1CE2DCC8A3ED20D4300009F1C opModMaxLimW=50.00 % 23:18:39..00:18:39
-23:18:45.378 response       started resource DER 2
-23:18:45.380 der_control    Active resource /edev/59471700/…/derp/derp-ba243beea7d02afe mrid 0F99D7AD9982FA91F4FE458B00009F1C opModFixedW=25.00 % 23:18:39..23:48:39
-23:18:45.380 response       started resource DER 2
+09:53:54.263 started        /edev/26326731 lfdi 621320A0F0122816740492C497AFD9ACA0163397 registered with PIN 111115
+09:53:54.264 assignments    1 FunctionSetAssignments
+09:53:54.266 der_control    Scheduled resource /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-b74c46669fe2eecf mrid E099921756DC24C5EE94B9A700009F1C opModMaxLimW=50.00 % 09:53:40..10:53:40
+09:53:54.267 der_control    Scheduled resource /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-b74c46669fe2eecf mrid CDCEA3C4B888C6A9C42A4E2900009F1C opModConnect=false 10:53:40..11:23:40
+09:53:54.267 response       received resource DER 1
+09:53:54.270 der_control    Scheduled resource /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ec5c623d50bb3d72 mrid B7805F8A5D28248A1E0E450D00009F1C opModFixedW=25.00 % 09:53:40..10:23:40
+09:53:54.270 response       received resource DER 1
+09:53:54.269 default_control /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-b74c46669fe2eecf/dderc opModConnect=true opModMaxLimW=100.00 %
+09:53:54.271 der_control    Active resource /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-b74c46669fe2eecf mrid E099921756DC24C5EE94B9A700009F1C opModMaxLimW=50.00 % 09:53:40..10:53:40
+09:53:54.271 response       received resource DER 1
+09:53:54.271 der_control    Active resource /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ec5c623d50bb3d72 mrid B7805F8A5D28248A1E0E450D00009F1C opModFixedW=25.00 % 09:53:40..10:23:40
+09:53:54.271 response       started resource DER 2
+09:53:54.271 response       started resource DER 2
 ```
 
 Two programs, primacy 1 and 2, each with an active control; the agent
-starts both, since a fixed power and a limit do not conflict. `server start
+starts both, since a fixed power and a limit do not conflict. The second
+control of the utility program (`opModConnect=false`) is scheduled for when
+the limit ends. `server start
 --ccm8` serves CCM_8 too, then AES-128-GCM for clients without it.
 
 ## 11. CSIP-AUS: site limits and connection points (Envoy)
@@ -415,12 +423,12 @@ $ ieee20305ctl client programs
   controls  1 (1 active)
 
 $ ieee20305ctl client controls --active
-/edev/1/derp/1/derc/1  Active  "2026-10-22T23:19:14+00:00"
-  2026-10-22T23:19:14Z for 1h0m0s (program /edev/1/derp/1)
+/edev/1/derp/1/derc/1  Active  "2026-12-09T09:53:45+00:00"
+  2026-12-09T09:53:45Z for 1h0m0s (program /edev/1/derp/1)
   opModExpLimW=5000 W opModImpLimW=10000 W
   responses 03 to /edev/1/rsps/site_control/rsp
-/edev/1/derp/2/derc/3  Active  "2026-10-22T23:19:14+00:00"
-  2026-10-22T23:19:14Z for 30m0s (program /edev/1/derp/2)
+/edev/1/derp/2/derc/3  Active  "2026-12-09T09:53:45+00:00"
+  2026-12-09T09:53:45Z for 30m0s (program /edev/1/derp/2)
   opModConnect=true opModLoadLimW=7000 W
   responses 03 to /edev/1/rsps/site_control/rsp
 
@@ -430,10 +438,10 @@ connection point /edev/1/cp: 4407123456
 $ ieee20305ctl client pricing
 /edev/1/tp/1  "Time of use"  primacy 1  currency 36
   /edev/1/tp/1/rc/2  "Export"
-    Active  2026-10-22T23:19:14Z for 2h0m0s  tier 0  0.05/kWh
+    Active  2026-12-09T09:53:45Z for 2h0m0s  tier 0  0.05/kWh
   /edev/1/tp/1/rc/1  "Import"
-    Active  2026-10-22T23:19:14Z for 1h0m0s  tier 0  0.25/kWh
-    Scheduled  2026-10-23T00:19:14Z for 1h0m0s  tier 0  0.45/kWh
+    Active  2026-12-09T09:53:45Z for 1h0m0s  tier 0  0.25/kWh
+    Scheduled  2026-12-09T10:53:45Z for 1h0m0s  tier 0  0.45/kWh
 ```
 
 `server start --profile csipaus` serves CSIP-AUS; its seed sets limits like

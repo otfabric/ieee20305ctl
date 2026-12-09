@@ -119,5 +119,5 @@ output escapes them as JSON does.
 - **DNS-SD is not authenticated.** `client discover` lists what hosts on the
   link announce.
 - **Interoperability evidence is dated.** The guide's runs against Envoy and
-  GridAPPS-D were recorded on 2026-10-22 with ieee20305ctl v0.2.0
-  (README.md, Interoperability).
+  GridAPPS-D were recorded on 2026-12-09 with ieee20305ctl v0.12.0
+  against ieee20305-interop v0.4.6 (README.md, Interoperability).

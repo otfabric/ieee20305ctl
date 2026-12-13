@@ -6,7 +6,7 @@ version below, up to the `---` that ends it, is the release's notes.
 
 ## v0.12.1
 
-**Date:** unreleased
+**Date:** 2026-12-13
 **Previous release:** v0.12.0
 
 Built on go-ieee20305 v0.18.1 (was v0.18.0) and go-ieee20305/tlsccm v0.8.0 (was v0.7.0). No command, flag, exit code or JSON field changes.

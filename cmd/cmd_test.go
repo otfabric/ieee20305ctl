@@ -278,6 +278,20 @@ programs:
         set:
           opModExpLimW: 1500
         duration: 30m
+tariffs:
+  - description: Time of use
+    currency: 36
+    price_multiplier: -4
+    primacy: 1
+    rate_components:
+      - description: Import
+        role_flags: "0001"
+        flow_direction: 1
+        intervals:
+          - description: Now
+            start: 0s
+            duration: 1h
+            price: 2500
 `, "--profile", "csipaus")
 	s.device(t, "1")
 	t.Setenv("IEEE20305CTL_PROFILE", "csipaus")
@@ -298,6 +312,12 @@ programs:
 		t.Errorf("connection-point --set: %+v", cp)
 	}
 	must(t, 0, "server", "issue-control", "--set", "opModGenLimW=3000", "--yes")
+	// The agent follows the tariffs of CSIP-AUS (go-ieee20305 v0.18.1; with
+	// v0.18.0 it wrote no price event).
+	r := must(t, 0, "client", "run", "--poll-rate", "1s", "--duration", "3s", "--format", "json")
+	if !has(events(t, r.stdout), func(e event) bool { return e.Event == "price" && e.Status == "Active" }) {
+		t.Errorf("client run wrote no active price event: %s", r.stdout)
+	}
 }
 
 func TestErrors(t *testing.T) {

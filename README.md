@@ -70,7 +70,7 @@ ieee20305ctl completion powershell | Out-String | Invoke-Expression
 - **Interoperable**: CCM_8 for servers that offer nothing else (`--ccm8`),
   CSIP-AUS site limits and connection points (`--profile csipaus`). The
   [guide](docs/guide.md) was recorded against the Envoy and GridAPPS-D
-  servers on 2026-12-09, with ieee20305ctl v0.12.0; see
+  servers on 2026-12-13, with ieee20305ctl v0.12.1; see
   [Interoperability](#interoperability) for what that does and does not cover.
 
 ## Quick start
@@ -270,8 +270,8 @@ INTEROPERABILITY.md.
 
 The [guide](docs/guide.md) shows ieee20305ctl itself against the GridAPPS-D
 server (CCM_8, CSIP) and the Envoy server (CSIP-AUS). Those sections were
-recorded on 2026-12-09 with ieee20305ctl v0.12.0 (go-ieee20305 v0.18.0,
-go-ieee20305/tlsccm v0.7.0) against ieee20305-interop v0.4.6 (GridAPPS-D
+recorded on 2026-12-13 with ieee20305ctl v0.12.1 (go-ieee20305 v0.18.1,
+go-ieee20305/tlsccm v0.8.0) against ieee20305-interop v0.4.7 (GridAPPS-D
 v0.20.0, Envoy v2.6.0), and every server document passed the schema check
 that ieee20305ctl makes from v0.7.0 on. They are single recorded runs, not
 a test suite: they are not repeated for later versions of either side.

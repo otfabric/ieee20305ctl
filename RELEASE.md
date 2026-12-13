@@ -4,6 +4,27 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.12.2
+
+**Date:** 2026-12-13
+**Previous release:** v0.12.1
+
+Documentation only: the code and the libraries (go-ieee20305 v0.18.1,
+go-ieee20305/tlsccm v0.8.0) are those of v0.12.1. No command, flag, exit
+code or JSON field changes.
+
+### Documentation
+
+- `docs/guide.md` sections 10 (GridAPPS-D, CCM_8) and 11 (Envoy,
+  CSIP-AUS) recorded again on 2026-12-13 with ieee20305ctl v0.12.1 against
+  ieee20305-interop v0.4.7 (GridAPPS-D v0.20.0, Envoy v2.6.0); README.md
+  and SECURITY.md name the new date and versions.
+- Section 11 ends with `client run` under `--profile csipaus`: the agent
+  schedules the controls and the tariff intervals, starts those that apply
+  now and posts their Responses.
+
+---
+
 ## v0.12.1
 
 **Date:** 2026-12-13

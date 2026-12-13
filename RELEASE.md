@@ -4,6 +4,27 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.12.1
+
+**Date:** unreleased
+**Previous release:** v0.12.0
+
+Built on go-ieee20305 v0.18.1 (was v0.18.0) and go-ieee20305/tlsccm v0.8.0 (was v0.7.0). No command, flag, exit code or JSON field changes.
+
+### Fixed
+
+- **`client run --profile csipaus` follows the tariffs of the server.** With go-ieee20305 v0.18.0 its agent skipped every TariffProfile of CSIP-AUS, so `client run` wrote no `price` event and posted no PriceResponse (go-ieee20305 RELEASE.md, v0.18.1). Against the Envoy server of ieee20305-interop v0.4.6 (csip-aus fixture) it now writes the three tariff intervals of the fixture as scheduled, the two that apply now as active, and their Responses; before, no `price` event.
+
+### Changed
+
+- go-ieee20305/tlsccm v0.8.0 keeps room in a listener's log for refused connections and failed handshakes (its RELEASE.md, v0.8.0). `server start --ccm8` gives its listener no Logger (`cmd/server/root.go`), so nothing changes for it.
+
+### Tests
+
+- `cmd/cmd_test.go` `TestCSIPAUS`: the seed has a tariff, and `client run` under `--profile csipaus` writes an active `price` event. Against v0.12.0 it writes none.
+
+---
+
 ## v0.12.0
 
 **Date:** 2026-12-05

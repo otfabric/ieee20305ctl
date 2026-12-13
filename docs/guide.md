@@ -423,12 +423,12 @@ $ ieee20305ctl client programs
   controls  1 (1 active)
 
 $ ieee20305ctl client controls --active
-/edev/1/derp/1/derc/1  Active  "2026-12-13T15:03:48+00:00"
-  2026-12-13T15:03:48Z for 1h0m0s (program /edev/1/derp/1)
+/edev/1/derp/1/derc/1  Active  "2026-12-13T16:30:35+00:00"
+  2026-12-13T16:30:35Z for 1h0m0s (program /edev/1/derp/1)
   opModExpLimW=5000 W opModImpLimW=10000 W
   responses 03 to /edev/1/rsps/site_control/rsp
-/edev/1/derp/2/derc/3  Active  "2026-12-13T15:03:48+00:00"
-  2026-12-13T15:03:48Z for 30m0s (program /edev/1/derp/2)
+/edev/1/derp/2/derc/3  Active  "2026-12-13T16:30:35+00:00"
+  2026-12-13T16:30:35Z for 30m0s (program /edev/1/derp/2)
   opModConnect=true opModLoadLimW=7000 W
   responses 03 to /edev/1/rsps/site_control/rsp
 
@@ -438,11 +438,42 @@ connection point /edev/1/cp: 4407123456
 $ ieee20305ctl client pricing
 /edev/1/tp/1  "Time of use"  primacy 1  currency 36
   /edev/1/tp/1/rc/2  "Export"
-    Active  2026-12-13T15:03:49Z for 2h0m0s  tier 0  0.05/kWh
+    Active  2026-12-13T16:30:36Z for 2h0m0s  tier 0  0.05/kWh
   /edev/1/tp/1/rc/1  "Import"
-    Active  2026-12-13T15:03:49Z for 1h0m0s  tier 0  0.25/kWh
-    Scheduled  2026-12-13T16:03:49Z for 1h0m0s  tier 0  0.45/kWh
+    Active  2026-12-13T16:30:36Z for 1h0m0s  tier 0  0.25/kWh
+    Scheduled  2026-12-13T17:30:36Z for 1h0m0s  tier 0  0.45/kWh
+
+$ ieee20305ctl client run --pin 111115 --duration 5s
+16:30:38.866 started        /edev/1 lfdi A2ECDF66A751D5D10177CE7305511C0E3FF94523 registered with PIN 111115
+16:30:38.866 assignments    1 FunctionSetAssignments
+16:30:38.917 der_control    Scheduled resource /edev/1/derp/1 mrid 30000000000000000000000100000000 opModExpLimW=5000 W opModImpLimW=10000 W 16:30:35..17:30:35
+16:30:38.973 der_control    Scheduled resource /edev/1/derp/1 mrid 30000000000000000000000200000000 opModExpLimW=0 W opModGenLimW=3000 W 17:30:35..18:00:35
+16:30:38.973 response       received resource DER 1
+16:30:39.004 der_control    Scheduled resource /edev/1/derp/2 mrid 30000000000000000000000300000000 opModConnect=true opModLoadLimW=7000 W 16:30:35..17:00:35
+16:30:39.004 response       received resource DER 1
+16:30:39.036 der_control    Active resource /edev/1/derp/1 mrid 30000000000000000000000100000000 opModExpLimW=5000 W opModImpLimW=10000 W 16:30:35..17:30:35
+16:30:39.036 response       received resource DER 1
+16:30:39.052 price          Scheduled resource /edev/1/tp/1 mrid 90000000000000000000000300000000 16:30:36..18:30:36
+16:30:39.069 der_control    Active resource /edev/1/derp/2 mrid 30000000000000000000000300000000 opModConnect=true opModLoadLimW=7000 W 16:30:35..17:00:35
+16:30:39.069 response       started resource DER 2
+16:30:39.079 default_control /edev/1/derp/1/dderc opModExpLimW=1500 W opModGenLimW=5000 W opModImpLimW=10000 W opModLoadLimW=10000 W
+16:30:39.094 response       started resource DER 2
+16:30:39.099 price          Scheduled resource /edev/1/tp/1 mrid 90000000000000000000000100000000 16:30:36..17:30:36
+16:30:39.100 response       received resource Pricing 1
+16:30:39.119 price          Scheduled resource /edev/1/tp/1 mrid 90000000000000000000000200000000 17:30:36..18:30:36
+16:30:39.119 response       received resource Pricing 1
+16:30:39.140 price          Active resource /edev/1/tp/1 mrid 90000000000000000000000100000000 16:30:36..17:30:36
+16:30:39.140 response       received resource Pricing 1
+16:30:39.173 price          Active resource /edev/1/tp/1 mrid 90000000000000000000000300000000 16:30:36..18:30:36
+16:30:39.174 response       started resource Pricing 2
+16:30:39.201 response       started resource Pricing 2
 ```
+
+`client run` registers with the PIN and follows the controls and the
+tariff together: it schedules each tariff interval, starts the two that
+apply now (import and export), and posts their Responses (received, then
+started), as it does for the controls. Before v0.12.1 it skipped the
+tariffs of CSIP-AUS and wrote no `price` event.
 
 `server start --profile csipaus` serves CSIP-AUS; its seed sets limits like
 any other setting (`opModExpLimW: 1500`).

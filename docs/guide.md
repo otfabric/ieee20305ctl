@@ -3,10 +3,10 @@
 Each scenario shows the commands and what they print. The output is real.
 Sections 1 to 9 and 12 were recorded on 2026-10-22 with ieee20305ctl v0.2.0
 (go-ieee20305 v0.5.1) against ieee20305ctl's own server. Sections 10 and 11
-were recorded on 2026-12-09 with ieee20305ctl v0.12.0 (go-ieee20305 v0.18.0,
-go-ieee20305/tlsccm v0.7.0) against the GridAPPS-D (v0.20.0) and Envoy
+were recorded on 2026-12-13 with ieee20305ctl v0.12.1 (go-ieee20305 v0.18.1,
+go-ieee20305/tlsccm v0.8.0) against the GridAPPS-D (v0.20.0) and Envoy
 (v2.6.0) servers of
-[ieee20305-interop](https://github.com/otfabric/ieee20305-interop) v0.4.6;
+[ieee20305-interop](https://github.com/otfabric/ieee20305-interop) v0.4.7;
 ieee20305ctl checked every document of theirs against the schema.
 Identifiers, times and ports differ on every run.
 
@@ -376,27 +376,27 @@ DeviceCapability https://127.0.0.1:19443/dcap (poll every 900 s)
   SelfDeviceLink                     /sdev
 
 $ ieee20305ctl client programs --ccm8
-/edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-b74c46669fe2eecf  primacy 1  "CSIP utility program"
+/edev/43734922/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ccd703253b5db023  primacy 1  "CSIP utility program"
   default   opModConnect=true opModMaxLimW=100.00 %
   controls  2 (1 active)
-/edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ec5c623d50bb3d72  primacy 2  "CSIP aggregator program"
+/edev/43734922/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-0a9d315ea775e71a  primacy 2  "CSIP aggregator program"
   default   opModEnergize=true
   controls  1 (1 active)
 
 $ ieee20305ctl client run --ccm8 --pin 111115 --duration 5s
-09:53:54.263 started        /edev/26326731 lfdi 621320A0F0122816740492C497AFD9ACA0163397 registered with PIN 111115
-09:53:54.264 assignments    1 FunctionSetAssignments
-09:53:54.266 der_control    Scheduled resource /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-b74c46669fe2eecf mrid E099921756DC24C5EE94B9A700009F1C opModMaxLimW=50.00 % 09:53:40..10:53:40
-09:53:54.267 der_control    Scheduled resource /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-b74c46669fe2eecf mrid CDCEA3C4B888C6A9C42A4E2900009F1C opModConnect=false 10:53:40..11:23:40
-09:53:54.267 response       received resource DER 1
-09:53:54.270 der_control    Scheduled resource /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ec5c623d50bb3d72 mrid B7805F8A5D28248A1E0E450D00009F1C opModFixedW=25.00 % 09:53:40..10:23:40
-09:53:54.270 response       received resource DER 1
-09:53:54.269 default_control /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-b74c46669fe2eecf/dderc opModConnect=true opModMaxLimW=100.00 %
-09:53:54.271 der_control    Active resource /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-b74c46669fe2eecf mrid E099921756DC24C5EE94B9A700009F1C opModMaxLimW=50.00 % 09:53:40..10:53:40
-09:53:54.271 response       received resource DER 1
-09:53:54.271 der_control    Active resource /edev/26326731/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ec5c623d50bb3d72 mrid B7805F8A5D28248A1E0E450D00009F1C opModFixedW=25.00 % 09:53:40..10:23:40
-09:53:54.271 response       started resource DER 2
-09:53:54.271 response       started resource DER 2
+15:04:01.518 started        /edev/43734922 lfdi A2ECDF66A751D5D10177CE7305511C0E3FF94523 registered with PIN 111115
+15:04:01.519 assignments    1 FunctionSetAssignments
+15:04:01.545 der_control    Scheduled resource /edev/43734922/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ccd703253b5db023 mrid 8381DD5C2B2108A4236552BC00009F1C opModMaxLimW=50.00 % 15:03:18..16:03:18
+15:04:01.564 der_control    Scheduled resource /edev/43734922/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ccd703253b5db023 mrid 3816C4D83878097D4CE5600100009F1C opModConnect=false 16:03:18..16:33:18
+15:04:01.564 response       received resource DER 1
+15:04:01.572 default_control /edev/43734922/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ccd703253b5db023/dderc opModConnect=true opModMaxLimW=100.00 %
+15:04:01.574 der_control    Scheduled resource /edev/43734922/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-0a9d315ea775e71a mrid 89BD8B11C8529F7D41014FC100009F1C opModFixedW=25.00 % 15:03:18..15:33:18
+15:04:01.575 response       received resource DER 1
+15:04:01.579 response       received resource DER 1
+15:04:01.579 der_control    Active resource /edev/43734922/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-ccd703253b5db023 mrid 8381DD5C2B2108A4236552BC00009F1C opModMaxLimW=50.00 % 15:03:18..16:03:18
+15:04:01.588 der_control    Active resource /edev/43734922/fsa/0C08DE8C76C2481D68F4A8D4BB2E951D/derp/derp-0a9d315ea775e71a mrid 89BD8B11C8529F7D41014FC100009F1C opModFixedW=25.00 % 15:03:18..15:33:18
+15:04:01.588 response       started resource DER 2
+15:04:01.590 response       started resource DER 2
 ```
 
 Two programs, primacy 1 and 2, each with an active control; the agent
@@ -423,12 +423,12 @@ $ ieee20305ctl client programs
   controls  1 (1 active)
 
 $ ieee20305ctl client controls --active
-/edev/1/derp/1/derc/1  Active  "2026-12-09T09:53:45+00:00"
-  2026-12-09T09:53:45Z for 1h0m0s (program /edev/1/derp/1)
+/edev/1/derp/1/derc/1  Active  "2026-12-13T15:03:48+00:00"
+  2026-12-13T15:03:48Z for 1h0m0s (program /edev/1/derp/1)
   opModExpLimW=5000 W opModImpLimW=10000 W
   responses 03 to /edev/1/rsps/site_control/rsp
-/edev/1/derp/2/derc/3  Active  "2026-12-09T09:53:45+00:00"
-  2026-12-09T09:53:45Z for 30m0s (program /edev/1/derp/2)
+/edev/1/derp/2/derc/3  Active  "2026-12-13T15:03:48+00:00"
+  2026-12-13T15:03:48Z for 30m0s (program /edev/1/derp/2)
   opModConnect=true opModLoadLimW=7000 W
   responses 03 to /edev/1/rsps/site_control/rsp
 
@@ -438,10 +438,10 @@ connection point /edev/1/cp: 4407123456
 $ ieee20305ctl client pricing
 /edev/1/tp/1  "Time of use"  primacy 1  currency 36
   /edev/1/tp/1/rc/2  "Export"
-    Active  2026-12-09T09:53:45Z for 2h0m0s  tier 0  0.05/kWh
+    Active  2026-12-13T15:03:49Z for 2h0m0s  tier 0  0.05/kWh
   /edev/1/tp/1/rc/1  "Import"
-    Active  2026-12-09T09:53:45Z for 1h0m0s  tier 0  0.25/kWh
-    Scheduled  2026-12-09T10:53:45Z for 1h0m0s  tier 0  0.45/kWh
+    Active  2026-12-13T15:03:49Z for 1h0m0s  tier 0  0.25/kWh
+    Scheduled  2026-12-13T16:03:49Z for 1h0m0s  tier 0  0.45/kWh
 ```
 
 `server start --profile csipaus` serves CSIP-AUS; its seed sets limits like
